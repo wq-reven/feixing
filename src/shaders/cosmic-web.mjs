@@ -3,8 +3,9 @@
 export const webVS=`
 attribute vec3 centre;
 attribute vec4 light;
-#ifdef FILAMENT
+#if defined(FILAMENT) || defined(DEEP)
 attribute vec3 axis;
+uniform float radiusMpc;
 #endif
 uniform vec2 screen;
 uniform float unit,focal,depth,span,opacity;
@@ -35,7 +36,28 @@ void main(){
   vec2 dir=vec2(1.,0.);
   vec3 steel=vec3(.47,.67,1.);
   vec3 gold=vec3(1.,.66,.32);
-  #ifdef SURVEY
+  #ifdef DEEP
+    // World-space tangents and independent knot and filament profiles.
+    // A slice, thickening with the field, keeps the voids legible.
+    float a=radius/radiusMpc;
+    float band=abs(z-depth)/(.205*span);
+    float wideEdge=1.-smoothstep(.73,1.,a);
+    weight=opacity*wideEdge*exp(-1.65*band*band)*smoothstep(.17,.64,z/depth);
+    weight*=1.-smoothstep(1.36,1.82,section);
+    float flux=light.y;
+    vec3 delta=mat3(modelViewMatrix)*axis/unit;
+    vec2 slope=(delta.xy+eye.xy/(-eye.z)*delta.z)*k;
+    float len=length(slope);
+    if(len>.0001)dir=slope/len;
+    float node=step(.99,power);
+    float size=clamp((.0014+.009*power)*radiusMpc*k,.4,55.);
+    extent=vec2(min(168.,len*1.6+size*2.),size*2.75);
+    extent.x=mix(extent.x,extent.y,node);
+    weight*=flux*flux*(.32+.65*seed);
+    tint=mix(vec3(.43,.33,.91),vec3(.36,.76,1.),light.z);
+    tint=mix(tint,vec3(1.,.62,.36),smoothstep(.77,1.,light.z)*.87);
+    profile=vec3(node,seed,unitPx);
+  #elif defined(SURVEY)
     // Display small galaxies with a pixel floor. Interpolate from
     // resolved, tilted disks to the intensity of unresolved sources.
     float minor=.19+.80*fract(seed*35.24);
@@ -96,7 +118,16 @@ void main(){
   float d=dot(q,q);
   if(d>1.)discard;
   vec3 col;
-  #ifdef SURVEY
+  #ifdef DEEP
+    float r=sqrt(d),y=q.y*q.y;
+    float band=exp(-3.45*q.x*q.x);
+    float cloud=band*(.155*exp(-4.6*y)+.39*exp(-44.*y));
+    float peak=.50*exp(-6.*d)+1.64*exp(-10.*r);
+    float sparkle=pow(profile.y,2.6)*exp(-335.*d);
+    float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    cloud*=.87+.26*dust;
+    col=tint*mix(cloud,peak,profile.x)+tint*vec3(4.1,3.7,3.4)*sparkle;
+  #elif defined(SURVEY)
     float t=profile.y;
     vec2 disk=q*vec2(1.,1./mix(.82,profile.x,t));
     float r=length(disk);

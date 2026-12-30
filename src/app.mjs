@@ -1122,8 +1122,8 @@ async function run(){
         }
       }
       if(state.cosmic&&((pose.mapLevel>=4.6||trip.current.free?.core)&&!galaxy.ready&&!galaxy.unavailable||
-          pose.mapLevel>=7&&!galaxy.fieldReady||pose.mapLevel>=9&&!galaxy.webReady)){
-        document.querySelector('#loading span').textContent=pose.mapLevel>=7?'正在载入星系群':'正在载入银河系';
+          pose.mapLevel>=7&&!galaxy.fieldReady||pose.mapLevel>=9&&!galaxy.webReady||pose.mapLevel>=11&&!galaxy.horizon.ready)){
+        document.querySelector('#loading span').textContent=pose.mapLevel>=11?'正在载入宇宙网与微波背景':pose.mapLevel>=7?'正在载入星系群':'正在载入银河系';
         return;
       }
       if(orionPreview&&state.cosmic&&pose.level===5&&galaxy.ready&&!orionReady){
@@ -1136,7 +1136,8 @@ async function run(){
       firstFrame=false;
       document.querySelector('#loading').classList.add('done');
       const preview=params.get('explore');
-      if(preview==='proxima'||params.get('view')==='proxima')queueMicrotask(()=>openProxima(true));
+      if(params.get('view')==='cmb'&&!preview)queueMicrotask(tripUI.openCmb);
+      else if(preview==='proxima'||params.get('view')==='proxima')queueMicrotask(()=>openProxima(true));
       // Let the first frame finish loading before starting a distant leg.
       else if(Object.hasOwn(tripPreviews,preview)){
         if(state.cosmic&&pose.level===tripPreviews[preview]&&!trip.playing)trip.toggle();
@@ -1635,7 +1636,7 @@ async function run(){
   // Optional, repeatable city previews. Keep the root URL heliocentric.
   const params=new URLSearchParams(location.search),city=params.get('earth');
   const orionPreview=params.get('explore')==='orion';
-  const tripPreviews={orion:5,group:7,virgo:8,laniakea:9,web:10};
+  const tripPreviews={orion:5,group:7,virgo:8,laniakea:9,web:10,universe:11};
   if(params.get('sky')==='center'){yaw=compact?-2.97:-2.79;pitch=compact?.49:.29}
   const instant=previewDays(params.get('at')||'');
   if(!city&&!params.has('moon')){
@@ -1649,7 +1650,7 @@ async function run(){
     }
     updateLocations();
     const tour=params.get('explore'),starVisit=tour==='proxima'||view==='proxima';
-    const stop=starVisit?4:stages.findIndex(([key])=>key===view);
+    const stop=starVisit?4:view==='cmb'?lastStop:stages.findIndex(([key])=>key===view);
     const companion=localGroup.find(g=>g.id===view);
     const startTrip=!starVisit&&(['galaxy','sun','stars'].includes(tour)||Object.hasOwn(tripPreviews,tour));
     if(view==='blackhole'||tour==='blackhole')openCore();

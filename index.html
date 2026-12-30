@@ -60,7 +60,11 @@
 <main id="stage" aria-label="三维太阳系">
   <canvas id="sky" aria-label="左键旋转，右键平移，滚轮朝指针缩放，V 切换自由视角，R 复位"></canvas>
   <div id="labels"></div>
-  <div id="galaxyPins" hidden></div>
+  <div id="galaxyPins" hidden>
+    <button id="cmbOpen" aria-haspopup="dialog" aria-controls="cmbAtlas" hidden>
+      <i aria-hidden="true"></i>宇宙微波背景<span>WMAP 全天图</span>
+    </button>
+  </div>
   <div id="weatherPin" aria-hidden="true" hidden></div>
   <div id="marsReference" hidden aria-hidden="true"><span>火星直径参考</span></div>
 </main>
@@ -205,7 +209,7 @@
   </div>
   <div id="focusList"></div>
   <div id="exploreList" hidden>
-    <button data-mode="galaxy"><svg><use href="#spiral"/></svg><span>从地球到银河系</span><kbd>Z</kbd></button>
+    <button data-mode="galaxy"><svg><use href="#spiral"/></svg><span>穿行至可观测宇宙</span><kbd>Z</kbd></button>
     <button data-mode="blackhole"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><ellipse cx="12" cy="12" rx="11" ry="2.6" transform="rotate(-18 12 12)"/></svg>银心黑洞 · 人马座 A*</button>
     <button data-mode="proxima"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="3.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="14" cy="17" r="3.8"/><path d="M3 16c-2-5 3-10 9-12m8 7c2 5-3 10-10 9"/></svg>比邻星 · 三体模拟</button>
     <button data-mode="cinema"><svg><use href="#play"/></svg>电影运镜<kbd>T</kbd></button>
@@ -249,6 +253,17 @@
   <div id="solarSeparation"><span></span><strong></strong></div>
   <div class="dateActions"><button type="button" id="today" title="同步电脑当前时间，并按真实速度播放">此刻</button><button type="submit" class="primary">前往</button></div>
 </form>
+<dialog id="cmbAtlas" aria-labelledby="cmbTitle">
+  <div class="dialogTitle"><h2 id="cmbTitle">宇宙微波背景辐射</h2>
+    <button class="icon" aria-label="关闭全天图" title="关闭 (Esc)"><svg><use href="#x"/></svg></button>
+  </div>
+  <p>NASA · WMAP 九年全天观测　<span>银河坐标 · 等面积投影</span></p>
+  <figure></figure>
+  <div class="cmbScale"><i></i><span>−200</span><span>0</span><span>+200 μK</span></div>
+  <output></output>
+  <p>这些光来自大爆炸后约 38 万年。蓝色表示偏冷，红色表示偏热，颜色放大了微小的温差。</p>
+  <p>三维视图的外圈标出今天可观测的范围。整个宇宙有多大，我们还不知道。</p>
+</dialog>
 <dialog id="savedViews" class="glass" aria-labelledby="savedTitle">
   <div class="dialogTitle"><h2 id="savedTitle">视角收藏</h2><button id="closeViews" class="icon" aria-label="关闭收藏"><svg><use href="#x"/></svg></button></div>
   <p>保存在本机浏览器，打开时暂停在收藏的模拟时刻。</p>
@@ -265,11 +280,12 @@
   <p>点击右下角的指南针或按 V 进入自由视角。左键拖动可原地环顾，W / S 前进和后退，A / D 左右移动，Q / E 下降和上升，按住 Shift 加速。再点指南针或按 V 会停在当前位置，保留朝向和缩放，恢复正常拖动旋转。</p>
   <p>打开右下角的视角菜单，用底部箭头后退或前进，也可以按 [ 和 ]。在“视角收藏”中保存当前位置、朝向、比例和模拟时间，刷新后可再次打开。</p>
   <h3>探索模式</h3>
-  <p>按 0 等太阳特写停稳，再按 Z 从太阳出发。其他视角按 Z 从地球出发。再次按 Z 可以暂停或继续。播放键旁的倍率只控制镜头，底部十个刻度可选目的地。滚轮和双指捏合能随时接管缩放。按 O 切换轨迹，L 切换标注，R 回全景。</p>
+  <p>按 0 等太阳特写停稳，再按 Z 从太阳出发。其他视角按 Z 从地球出发。再次按 Z 可以暂停或继续。播放键旁的倍率只控制镜头，底部 13 个刻度可选目的地。滚轮和双指捏合能随时接管缩放。按 O 切换轨迹，L 切换标注，R 回全景。</p>
   <p>自由探索时，滚轮沿指针方向移动，触屏以双指中点为准。左键拖动旋转，右键拖动平移。双击星图可选取新的旋转中心。手动跨越尺度时保留当前朝向。按 V 可切换原地转头，W/S 前后移动，A/D 左右平移，Q/E 下降或上升。点底部站点可切回预设构图。</p>
   <p>在<a href="?view=galaxy">银河全景</a>对准银心放大，或点「银心 ›」穿过核星团，靠近<a href="?view=blackhole">人马座 A*</a>。拖动可从侧面或上方观察弯曲光带。近景按 Z 可拉远，滚轮能随时接管。</p>
   <p>黑洞采用约 400 万太阳质量和非旋转时空的光线追踪近似。明亮的吸积盘、方向、流速以及周围恒星的分布为艺术模拟。可对照<a href="https://eso.org/public/images/eso2208-eht-mwh/" target="_blank" rel="noopener">事件视界望远镜的观测图像</a>和<a href="https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/" target="_blank" rel="noopener">NASA 吸积盘可视化</a>。</p>
   <p><a href="?explore=sun">从太阳出发</a> · <a href="?explore=galaxy">从地球出发</a> · <a href="?explore=stars">穿过附近恒星</a> · <a href="?view=oort">奥尔特云</a> · <a href="?view=nearby">近邻恒星</a> · <a href="?view=orion">猎户座旋臂</a> · <a href="?view=galaxy">完整银河系</a> · <a href="?view=local">银河系近邻</a> · <a href="?view=group">本星系群</a> · <a href="?view=virgo">室女座星系团</a></p>
+  <p>经过<a href="?view=laniakea">拉尼亚凯亚超星系团</a>和<a href="?view=web">近邻宇宙网</a>后，<a href="?explore=universe">继续拉远 30 秒</a>到达<a href="?view=universe">可观测宇宙</a>。今天的直径约 930 亿光年，圆形轮廓表示我们的观测范围。巡天范围外的丝状结构为模拟，内层球面按天球方向投影 <a href="?view=cmb">WMAP 微波背景全天图</a>。拖动球面可以换角度，点开全天图可查看温差。</p>
   <p><a href="?explore=group">从银河系近邻出发</a>，或<a href="?explore=virgo">从本星系群飞往室女座星系团</a>。在星系旁的名称上滚动可拉近观察。也可直接转动查看<a href="?view=m31">仙女座星系</a>、<a href="?view=m33">三角座星系</a>、<a href="?view=lmc">大麦哲伦星云</a>和<a href="?view=smc">小麦哲伦星云</a>。</p>
   <p>飞行和暂停时都能看到附近恒星的名称。按 L 或点「标注」可隐藏或显示星名。标尺默认收起，点右上角的直尺图标可查看距离、标尺和十倍缩放按钮。恒星旁的光年数从太阳量起，光晕和运动拖影是镜头效果。</p>
   <p>在<a href="?view=nearby">附近恒星</a>中对准比邻星光点或星名向前滚动，或以它为中心张开双指，三颗恒星会逐渐分开。反向缩放可沿原路退回星图，继续拉远可看全银河系。也可以直接点星名<a href="?explore=proxima">飞入三体模拟</a>。</p>

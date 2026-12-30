@@ -85,5 +85,49 @@ export function expandSurvey(buffer){
       }
     }
   }
-  return {centres,stars,hubs,fog,specks};
+  // Outside the reconstruction, use independent statistical volumes. A
+  // knot traces a clump, not an identified galaxy or a measured position.
+  // The coarser volumes represent increasingly smoothed structure. Keep
+  // the same seed and world-space spines when the direction is reversed.
+  function distant(radius){
+    const n=3250,knots=[];
+    while(knots.length<n){
+      const x=2*rnd()-1,y=2*rnd()-1,z=2*rnd()-1;
+      if(x*x+y*y+z*z<1)knots.push({x:x*radius,y:y*radius,z:z*radius,p:rnd(),h:rnd()});
+    }
+    const samples=8,out=layer(n*(4*samples+2),true);
+    const nearest=new Float64Array(4),ids=new Uint32Array(4);
+    for(const [i,a] of knots.entries()){
+      nearest.fill(Infinity);
+      for(let j=0;j<n;j++){
+        if(j===i)continue;
+        const b=knots[j],x=a.x-b.x,y=a.y-b.y,z=a.z-b.z,d=x*x+y*y+z*z;
+        if(d>=nearest[3])continue;
+        let k=3;
+        while(k>0&&d<nearest[k-1]){
+          nearest[k]=nearest[k-1];ids[k]=ids[k-1];k--;
+        }
+        nearest[k]=d;ids[k]=j;
+      }
+      put(out,a.x,a.y,a.z,1,.33+.67*a.p,a.h,rnd());
+      for(const j of ids){
+        const b=knots[j],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+        if(j<i)continue;
+        const amp=.083*Math.sqrt(dx*dx+dy*dy+dz*dz);
+        const bx=scatter()*amp,by=scatter()*amp,bz=scatter()*amp;
+        const flux=.27+.34*(a.p+b.p)+.16*rnd();
+        for(let k=0;k<samples;k++){
+          const t=(k+.5+.36*(rnd()-.5))/samples,f=Math.sin(t*Math.PI),g=Math.PI*Math.cos(t*Math.PI);
+          const noise=amp*(.065+.24*rnd());
+          const index=put(out,a.x+t*dx+bx*f+noise*scatter(),a.y+t*dy+by*f+noise*scatter(),
+            a.z+t*dz+bz*f+noise*scatter(),.17+.52*rnd(),flux*(.6+.51*rnd()),a.h*(1-t)+b.h*t,rnd());
+          out.axes[index]=(dx+bx*g)/samples;
+          out.axes[index+1]=(dy+by*g)/samples;
+          out.axes[index+2]=(dz+bz*g)/samples;
+        }
+      }
+    }
+    return {...out,radius,xyz:out.xyz.slice(0,3*out.count),axes:out.axes.slice(0,3*out.count),light:out.light.slice(0,4*out.count)};
+  }
+  return {centres,stars,hubs,fog,specks,volumes:[1450,4350,13050].map(distant)};
 }

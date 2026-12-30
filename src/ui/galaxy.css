@@ -153,6 +153,44 @@ body:not(.cosmic) #toggle:hover{background:#d7e4ff30}
 #galaxyPins [data-pin=star0] button:hover>span:after{color:#fff}
 #proximaView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;overflow:hidden;border:none;padding:0;margin:0;color:var(--ink)}
 #proximaView::backdrop{background:transparent}
+#cmbOpen{position:absolute;left:50%;bottom:11.5%;transform:translateX(-50%);border:1px solid #bad8ff3b;border-radius:22px;padding:0 16px;height:38px;background:#060d19e0;font-size:13px;color:#ecf3ff;letter-spacing:.06em}
+#cmbOpen i{display:block;width:26px;height:13px;border-radius:50%;background:var(--temperature);box-shadow:0 0 13px #699fff4a}
+#cmbOpen span{color:#ffdda7;font-size:12px;letter-spacing:.04em}
+#cmbOpen span:after{content:' ›';font-size:15px}
+#cmbOpen:hover{background:#15263d;border-color:#cce3ff70}
+#cmbAtlas{width:min(94vw,calc(200dvh - 370px),1460px);min-width:min(94vw,430px);max-width:96vw;max-height:94dvh;margin:auto;padding:18px 28px 24px;border:1px solid #bcd9ff30;border-radius:22px;background:radial-gradient(ellipse at 50% 26%,#101c2e,#060b14 78%);color:#f2f7ff;text-align:center;overscroll-behavior:contain;scrollbar-width:thin}
+#cmbAtlas::backdrop{background:#010308eb}
+#cmbAtlas .dialogTitle{position:relative;justify-content:center;margin:0;min-height:40px}
+#cmbAtlas h2{font-size:19px;font-weight:500;letter-spacing:.13em}
+#cmbAtlas .icon{position:absolute;right:0}
+#cmbAtlas .icon:hover{background:#ddebff19}
+#cmbAtlas p{font-size:13px;line-height:1.8;letter-spacing:.04em;color:#b8c8de}
+#cmbAtlas figure{margin:14px auto 18px}
+#cmbAtlas canvas{position:static;width:100%;height:auto;cursor:crosshair}
+#cmbAtlas .cmbScale{width:min(320px,86%);display:grid;grid-template-columns:1fr 1fr 1fr;row-gap:6px;margin:auto;font-size:12px;color:#d8e5f8;font-variant-numeric:tabular-nums}
+#cmbAtlas .cmbScale i{grid-column:1/-1;display:block;height:6px;background:var(--temperature);border-radius:6px}
+#cmbAtlas .cmbScale span:first-of-type{text-align:left}
+#cmbAtlas .cmbScale span:last-of-type{text-align:right}
+#cmbAtlas output{display:block;margin:10px 0 13px;color:var(--amber);font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:700px) and (min-height:501px){
+  #cmbOpen{bottom:max(155px,22%);font-size:12px;height:34px;gap:6px;padding:0 12px}
+  #cmbOpen.withRuler{top:122px;bottom:auto}
+}
+@media(max-height:640px) and (min-width:701px){
+  #cmbOpen{left:auto;right:3%;transform:none;bottom:21%;height:33px;font-size:12px}
+}
+@media(max-height:500px){
+  #cmbOpen{left:auto;right:3%;transform:none;bottom:24%;height:33px;padding:0 12px}
+  #cmbOpen i,#cmbOpen span{display:none}
+  #cmbOpen:after{content:'›';color:var(--amber)}
+}
+@media(max-width:700px),(max-height:600px){
+  #cmbAtlas{padding:10px 14px 17px}
+  #cmbAtlas h2{font-size:16px}
+  #cmbAtlas p,#cmbAtlas output{font-size:11px;line-height:1.7}
+  #cmbAtlas p span{display:block}
+  #cmbAtlas figure{margin:12px auto}
+}
 body.inProxima>:not(#stage,#proximaView,#loading),body.inProxima #stage>:not(#sky){opacity:var(--map-ui)!important}
 #proximaFlight{position:fixed;inset:0;z-index:8;touch-action:none}
 #proximaFlight span{position:absolute;top:60%;left:50%;transform:translateX(-50%);color:var(--ink)}

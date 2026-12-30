@@ -71,20 +71,20 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
     if(data.axes)geometry.setAttribute('axis',new T.InstancedBufferAttribute(data.axes,3));
     const opacity={value:0};
     const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-      uniforms:{...common,opacity},defines:{[kind]:1},transparent:true,depthTest:false,depthWrite:false,
+      uniforms:{...common,opacity,radiusMpc:{value:data.radius||0}},defines:{[kind]:1},transparent:true,depthTest:false,depthWrite:false,
       blending:T.AdditiveBlending,vertexShader:webVS,fragmentShader:webFS
     }));
     mesh.scale.setScalar(mpcLy);
     mesh.visible=mesh.frustumCulled=false;
     mesh.renderOrder=order;
     survey.add(mesh);
-    layers.push({mesh,opacity,count:data.count,kind,primed:false});
+    layers.push({mesh,opacity,count:data.count,kind,radius:data.radius,primed:false});
     return compile(mesh);
   }
   async function prepare(){
     started=true;
     try{
-      const {centres,stars,hubs,fog,specks}=await loadSurvey();
+      const {centres,stars,hubs,fog,specks,volumes}=await loadSurvey();
       if(centres.length!==clusterNames.length*3)throw Error('Unexpected survey landmarks');
       markers.push(reference('laniakea','拉尼亚凯亚',attractor),
         reference('greatAttractor','巨引源区域',attractor),reference('virgoCluster','室女座星系团',virgoCentre),
@@ -97,6 +97,7 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
         await layer(data,kind,order);
         redraw();
       }
+      for(const volume of volumes)await layer(volume,'DEEP',-16.88);
       ready=true;redraw();
     }catch(e){
       failed=true;redraw();
@@ -116,13 +117,15 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
     const diffuse=ready?smoothstep(span,6,52):0;
     composite.visible=false;
     for(const l of layers){
-      const alpha=l.kind==='SURVEY'?signal:diffuse;
+      const r=l.radius;
+      const alpha=r?diffuse*smoothstep(span/r,.255,.59)*(1-smoothstep(span/r,1.08,2.24)):
+        (l.kind==='SURVEY'?signal:diffuse)*(1-smoothstep(span,560,1550))*Math.min(1,(545/span)**1.64);
       l.mesh.visible=(!l.primed||alpha>.001)&&!failed;
       if(l.mesh.visible)composite.visible=true;
       l.mesh.geometry.instanceCount=alpha>.001?l.count:1;
       l.opacity.value=alpha;
     }
-    if(span<1&&target&&!composite.visible)release();
+    if((span<1||span>26000)&&target&&!composite.visible)release();
   }
   return {update,render,release,markers,get ready(){return ready||failed},get failed(){return failed}};
 }

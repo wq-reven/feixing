@@ -11,8 +11,9 @@ const direct=process.argv.includes('--direct');
 const arms=direct||process.argv.includes('--arms'),passage=process.argv.includes('--stars');
 // Combine --stars and --arms to measure the handoff in one continuous run.
 const virgo=process.argv.includes('--virgo');
+const universe=process.argv.includes('--universe');
 const web=process.argv.includes('--web'),basin=process.argv.includes('--laniakea');
-const start=passage?'oort':oort?'kuiper':arms?'orion':local?'local':virgo?'group':basin?'virgo':web?'laniakea':null;
+const start=passage?'oort':oort?'kuiper':arms?'orion':local?'local':virgo?'group':basin?'virgo':web?'laniakea':universe?'web':null;
 const width=Number(arg('width',1280)),height=Math.round(width*9/16);
 const tag=arg('tag','run').replace(/[^\w-]/g,'');
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
@@ -96,7 +97,7 @@ try{
     if(fast){document.querySelector('#tripPace').click();document.querySelector('#tripPace').click()}
     play.click();
   },{fast,local:!!start});
-  const end=direct?6:arms?7:passage?5:oort?4:local||virgo?9:lastStop;
+  const end=direct?6:arms?7:passage?5:oort?4:local||virgo?9:basin||web?11:lastStop;
   await p.waitForFunction(end=>window.framesSeen.at(-1)?.level>=end,end,{timeout:300000});
   // A missing atlas makes a deceptively fast sweep. Reject that run.
   const glError=await p.evaluate(()=>document.querySelector('#sky').getContext('webgl2').getError());
@@ -137,11 +138,17 @@ try{
       'rAF >25 ms',leg.filter(f=>f.raf>25).length,'buffer [ms,width]',changes.map(f=>[f.ms-leg[0].ms,f.w]));
   }
   if(local)assert.ok(rows.some(f=>f.points>=39600&&f.draws>=4),'Missing nearby galaxies');
-  if(end>=9&&!web)assert.ok(rows.some(f=>f.level>8.7&&f.level<9.08&&f.instances>=17000),'Missing Virgo field');
-  if(end===lastStop){
-    const leg=rows.filter(f=>f.level>=9.95);
+  if(end>=9&&!web&&!universe)assert.ok(rows.some(f=>f.level>8.7&&f.level<9.08&&f.instances>=17000),'Missing Virgo field');
+  if(end>=11&&!universe){
+    const leg=rows.filter(f=>f.level>=9.95&&f.level<=11);
     assert.ok(leg.length&&leg.every(f=>f.instances>90000),'Missing web data');
     console.log('Web drawing buffer widths',Array.from(new Set(leg.map(f=>f.w))));
+  }
+  if(end===lastStop){
+    assert.ok(rows.some(f=>f.level>11.4&&f.level<11.6&&f.instances>20000),'Missing distant web');
+    assert.ok(rows.some(f=>f.level>11.94&&f.instances<1000),'Web should fade before the horizon');
+    assert.ok(await p.isVisible('#tripTitle small'));
+    assert.equal(await p.innerText('#tripTitle strong'),'可观测宇宙');
   }
   if(passage){
     for(const level of [4.43,4.56,4.7,4.8]){

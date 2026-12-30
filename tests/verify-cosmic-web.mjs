@@ -17,8 +17,8 @@ for(const l of [survey.stars,survey.hubs,survey.fog,survey.specks]){
   assert.equal(l.xyz.length,3*l.count);
   assert.ok(l.xyz.every(Number.isFinite)&&l.light.some(x=>x>128));
 }
-assert.equal(lastStop,11);
-assert.equal(tourDuration,169);
+assert.equal(lastStop,12);
+assert.equal(tourDuration,199);
 const sg=supergalactic.clone().invert();
 const centre=i=>new Vector3().fromArray(survey.centres,i*3).applyQuaternion(sg);
 assert.ok(centre(0).x< -30&&centre(1).x< -60&&centre(3).x>60,'Centaurus, Norma and Perseus on opposite sides');
@@ -54,7 +54,7 @@ for(const [width,height] of [[1536,864],[390,844]]){
         point++;
       }
     }
-    assert.ok(!view.playing);
+    assert.ok(view.playing,'Tour should continue out of the survey');view.hold();
   }
   const web=frame();
   const here=web.camera.position.clone(),aim=web.camera.quaternion.clone();

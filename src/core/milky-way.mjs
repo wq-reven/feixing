@@ -6,6 +6,7 @@ import {discVS,discFS,speckVS,speckFS,armVS,armFS} from '../shaders/galaxy.mjs';
 import {localGroup} from '../astronomy/local-group.mjs';
 import {groupVS,groupFS,knotsVS,knotsFS} from '../shaders/local-group.mjs';
 import {galaxyField} from './galaxy-field.mjs';
+import {horizon} from './horizon.mjs';
 import {cosmicWeb} from './cosmic-web.mjs';
 import {stellarVS,stellarFS} from '../shaders/star-passage.mjs';
 import {galacticCore} from './galactic-core.mjs';
@@ -280,6 +281,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
   group.add(ecliptic);scene.add(group);
   group.scale.setScalar(milkyUnit);
   const web=cosmicWeb(group,milkyUnit,screen,redraw,compile);
+  const background=horizon(group,milkyUnit,screen,dpr,redraw,compile,upload);
   group.quaternion.copy(galacticFrame);
   ecliptic.quaternion.copy(galacticInverse);
   group.visible=false;
@@ -363,6 +365,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     const {camera,f}=pose,span=pose.environmentSpan;
     const ly=span/LY,w=screen.value.x,h=screen.value.y;
     web.update(pose);
+    background.update(pose);
     const outer=core.update(pose,state,origin,w,h,dt);
     // Reuse a pair of matrices instead of recording a trail per star.
     // A cut, resize, pause or a first frame always has a closed shutter.
@@ -463,7 +466,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       return {point:p.clone().multiplyScalar(milkyUnit).applyQuaternion(galacticFrame),centre,galaxy};
     }
     if(tag)return hit(towards.copy(from).addScaledVector(rayAt(tag.x,tag.y),tag.depth),true,tag.galaxy);
-    if(pose.fieldMpc>9){
+    if(pose.fieldMpc>9&&pose.fieldMpc<850){
       for(const item of web.markers){
         const {x:sx,y:sy,z:sz}=item.pos;
         const pt=project(sx,sy,sz,camera);
@@ -527,7 +530,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     return null;
   }
   const zero=new T.Vector3();
-  return {prepare,update,renderArms,names,project,pick,iceSample:()=>ice?.sample(),get companions(){return neighbours.members},
+  return {prepare,update,renderArms,horizon:background,names,project,pick,iceSample:()=>ice?.sample(),get companions(){return neighbours.members},
     get webReady(){return web.ready},get webMissing(){return web.failed},get regions(){return web.markers},
     get landmarks(){return outerField?.mesh.visible?outerField.names:[]},
     get fieldReady(){return surveyLoaded&&(!!outerField||fieldMissing)},get fieldMissing(){return fieldMissing},

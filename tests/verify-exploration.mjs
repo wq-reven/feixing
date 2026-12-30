@@ -182,7 +182,7 @@ try{
   const original=await probe();assert.equal(original.matrix.length,32);
   await click('#focus');await click('#exploreTab');await shot('menu');
   assert.deepEqual(await page.locator('#exploreList button').allTextContents(),[
-    '从地球到银河系Z','银心黑洞 · 人马座 A*','比邻星 · 三体模拟','电影运镜T','沉浸模式I','跟随大红斑J'
+    '穿行至可观测宇宙Z','银心黑洞 · 人马座 A*','比邻星 · 三体模拟','电影运镜T','沉浸模式I','跟随大红斑J'
   ]);
   await click('#exploreList [data-mode=cinema]');await wait(880);await active('cinema');
   await shot('tour');

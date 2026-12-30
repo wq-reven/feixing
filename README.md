@@ -80,7 +80,7 @@ npm run dev
 
 左下角日期旁的「穿行」可以从当前全景、行星或卫星视角开始播放。再点一次暂停镜头，不影响模拟时钟。窄屏上先显示简化的播放按钮，拉远到太阳系后展开刻度。
 
-按 **0** 选中太阳，等特写停稳后按 **Z**，可以从太阳表面上方开始观察。其他视角按 **Z**，或在「探索模式」中选「从地球到银河系」，从地球出发。默认约 66 秒到达猎户座旋臂，77 秒看全银河，85 秒看到银河系近邻，100 秒到达本星系群，约 129 秒抵达室女座星系团，151 秒到达拉尼亚凯亚，169 秒抵达宇宙网。镜头连续拉远，经过银河系和银河系近邻时不再停留。播放键旁的倍率可以切换半速、两倍速和正常速度，只影响镜头。要快速抵达银河系，可从「观察目标」中选「银河系」。原有 G 键的「银河视角」仍用于观察太阳系短时间内的运动轨迹。
+按 **0** 选中太阳，等特写停稳后按 **Z**，可以从太阳表面上方开始观察。其他视角按 **Z**，或在「探索模式」中选「穿行至可观测宇宙」，从地球出发。默认约 66 秒到达猎户座旋臂，77 秒看全银河，85 秒看到银河系近邻，100 秒到达本星系群，约 129 秒抵达室女座星系团，151 秒到达拉尼亚凯亚，169 秒经过宇宙网，199 秒抵达可观测宇宙。镜头连续拉远，经过银河系和银河系近邻时不再停留。播放键旁的倍率可以切换半速、两倍速和正常速度，只影响镜头。要快速抵达银河系，可从「观察目标」中选「银河系」。原有 G 键的「银河视角」仍用于观察太阳系短时间内的运动轨迹。
 
 从太阳、地球特写、行星全景或柯伊伯带向外滚动，触屏上双指捏合，反向缩放可以循原路返回。左键或单指拖动从上方、侧面或下方观察，右键拖动平移。底部十二个刻度可选目的地，左右箭头可切换相邻尺度。Z 或底部播放键控制镜头，O 切换轨迹，L 切换标注，I 切换沉浸模式，R 返回全景。
 
@@ -180,7 +180,17 @@ M31 和 M33 的倾角、位置角及近侧方位参考 [van der Marel 等的表 
 - [2MRS 巡天](https://arxiv.org/abs/1108.0669)的星系与[星系群目录](https://arxiv.org/abs/1503.03134)沿用 [CORAS](https://github.com/rlilow/CORAS/tree/45ab25635aa32869ce207511d556ea257ab8a591/data) 发布的数据。50 Mpc 内继承原有位置，用其中 5,939 个较亮成员过渡。外侧加入 39,730 条巡天记录。估距采用星系群速度、近似微波背景参考系校正与 H₀ = 75 km/s/Mpc。满足误差和一致性筛选的 2,979 条记录改用 [Cosmicflows-3](https://arxiv.org/abs/1605.01765) 的星系群距离模数。群内景深、外形和亮度经过模拟或调整。
 - 更大尺度的密度变化参考 [Courtois 等的 Cosmicflows-4 密度重建](https://arxiv.org/abs/2211.16390)。使用[项目发布的分组版 64³ 网格](https://projets.ip2i.in2p3.fr/cosmicflows/)，原始 FITS 按 SGZ、SGY、SGX 的快慢次序读取。根据局部密度峰和邻域生成示意细丝。银河遮挡带内按相邻纬带估计缺测结构。远处未充分采样的次级结构由固定种子生成。天体标注来自目录或物理参考位置。纤维没有逐条实测，颜色不代表肉眼观测的色彩。
 - 网页按需加载约 0.8 MB 的 `assets/data/cosmic-web.bin`，在后台线程生成三维分布，无需安装额外依赖。重建时先准备现有 `galaxy-field.bin`，将上述 CORAS 中的 `2MRS_group_member_catalog.dat` 和 `CF3_group_catalog.dat`，以及 [CF4gp_new_64-z008_delta.fits](https://github.com/Leolardo/Laniakea_Backreaction_nb/blob/c9351d81ea224abec0e75ad4ce03d6a0ed6722b0/CF4gp_new_64-z008_delta.fits) 放在 `test-output/web-source/`，执行 `node tools/prepare-cosmic-web.mjs`。
-- 运行 `node tests/verify-cosmic-web.mjs` 验证数据、时间、视角连续性和指针缩放。运行 `npm.cmd run benchmark:tour -- --laniakea --width=1536 --dpr=1.25 --tag=web` 测试新增的两段，换成 `--web` 可只测最后一段。
+- 运行 `node tests/verify-cosmic-web.mjs` 验证数据、时间、视角连续性和指针缩放。运行 `npm.cmd run benchmark:tour -- --laniakea --width=1536 --dpr=1.25 --tag=web` 测试新增的两段，换成 `--web` 可只测拉尼亚凯亚到近邻宇宙网。
+
+### 可观测宇宙与微波背景
+
+[从太阳出发](http://127.0.0.1:5173/?explore=sun) · [从宇宙网出发](http://127.0.0.1:5173/?explore=universe) · [可观测宇宙](http://127.0.0.1:5173/?view=universe) · [微波背景全天图](http://127.0.0.1:5173/?view=cmb)
+
+- 正常速度下最后一段用时 30 秒，全程 3 分 19 秒。可以暂停、拖动、滚轮反向缩放。点「宇宙微波背景」展开全天图，移动指针或轻触图中位置查看近似温差，按 Esc 返回原视角。
+- 以观测者为中心，按[今天约 930 亿光年的可观测直径](https://kids.esa.int/the_universe/)取半径 465 亿光年。外圈表示粒子视界，整个宇宙的大小仍未知。镜头模拟从外部看这片范围，时间轴表示镜头播放进度。巡天范围外的三组丝状结构由固定种子生成，仅用于示意不同尺度上的结构，不能用作星系定位。
+- 内层球面投影[大爆炸后约 38 万年发出的微波背景](https://science.nasa.gov/astrophysics/programs/physics-of-the-cosmos/big-bang-and-the-evolution-of-the-universe/)。两层间距和辉光为示意。球面与等面积莫尔威德全天图共用 [NASA LAMBDA 发布的 WMAP 九年 ILC 数据](https://lambda.gsfc.nasa.gov/product/wmap/dr5/ilc_map_info.html)。蓝冷红热，颜色表示相对温差，色标范围为 ±200 μK。全天图银心居中、银北极向上、银经向左递增，读数经过采样、量化和插值。
+- 网页按需读取本地 `assets/data/wmap-9yr.webp`，约 469 KB。全景数据已包含在项目里，无需另外下载。仅在重新制作数据时，将 [WMAP ILC v5 原始 FITS](https://lambda.gsfc.nasa.gov/data/map/dr5/dfp/ilc/wmap_ilc_9yr_v5.fits) 放入 `test-output/horizon-source/`，执行 `node tools/prepare-cmb.mjs`。脚本从 3,145,728 个 HEALPix NESTED 像素采样，按每级 2 μK 编码成 1536 × 768 单通道标量图，零点为 128。
+- `npm.cmd run benchmark:tour -- --universe --width=1536 --dpr=1.25 --tag=universe` 单独测量最后 30 秒。
 
 银河之旅使用的近邻恒星表和银盘贴图另占约 1.60 MB，均按需加载。无需联网即可浏览。重建时将 [ESA 无标注 5000 像素源图](https://media.esa.int/legacy/web/images/esa_multimedia/images/2025/01/the_best_milky_way_map_by_gaia/26530986-1-eng-GB/The_best_Milky_Way_map_by_Gaia.jpg?dl) 和 [HYG CSV](https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv) 分别存入 `test-output/milkyway-model/full.jpg` 和 `test-output/milkyway-model/hygdata_v41.csv`，执行 `node tools/prepare-milky-way.mjs`。用 `npm.cmd run test:galaxy` 检查坐标、连续缩放、视差、触控、轨迹和 WebGL 画面。手机视口测试不反映真机性能。
 

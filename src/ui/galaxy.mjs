@@ -1,4 +1,5 @@
 import {MathUtils} from 'three';
+import {cmbInterface} from './cmb.mjs';
 import {LY,R0,solarDiameter,stages,lastStop} from '../core/cosmic-zoom.mjs';
 import {milestones,localGroup} from '../astronomy/local-group.mjs';
 import {AU,AU_KM} from '../astronomy/orbits.mjs';
@@ -48,6 +49,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     redraw();
   };
   const drawRuler=groupRuler(pins);
+  const cmb=cmbInterface(model.horizon,zoom,redraw);
   measure.className='tripScale';
   measure.innerHTML='<b></b><em></em><span></span><i></i><section><button>拉近 10 倍</button><button>拉远 10 倍</button></section>';
   const [closer,wider]=measure.querySelectorAll('button');
@@ -129,8 +131,10 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const detail=target&&span/LY<target.radius*8?target:null;
     const passage=stage===4&&pose.environmentSpan>260*LY;
     const between=level>8.12&&stage===8;
-    const titleKey=detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage;
+    const remoteWeb=stage===11&&pose.fieldMpc>850;
+    const titleKey=remoteWeb?'remoteWeb':detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage;
     const measuring=zoom.current.measuring===true;
+    cmb.update(pose.fieldMpc,measuring);
     proximaPoint=null;
     hitAreas.length=0;
     const tiny=w<700||h<=500;
@@ -148,6 +152,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         nearCore?['nucleus','银河系中心','核星团 · 恒星分布示意']:
         pose.iceDetail?['oort','奥尔特云 · 冰质天体','冰岩近景为放大示意，尺寸和亮度经过调整']:
         passage?['nearby','星际空间','远处恒星的位置和亮度为模拟示意']:
+        remoteWeb?['web','宇宙网','远方的丝状结构为模拟']:
         between?['between','星系际空间','穿过邻近星系群 · 距离从太阳量起']:
         stage===0&&solar?['sun','太阳','直径约 139 万公里 · 日心距离与天体同一比例']:stages[stage];
       title.firstElementChild.textContent=name;
@@ -157,9 +162,9 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       buttons[0].firstElementChild.textContent=solar?'太阳':'地球';
       for(const [i,button] of buttons.entries())button.setAttribute('aria-current',String(i===stage));
     }
-    const unavailable=stage>=5&&model.unavailable||stage>=7&&model.fieldMissing||stage>=10&&model.webMissing;
-    title.lastElementChild.hidden=!measuring&&!unavailable;
-    if(unavailable)updateText(title.lastElementChild,model.webMissing?'宇宙网数据暂时不可用，请刷新页面':model.fieldMissing?'河外星系数据暂时不可用':'银河分布图加载失败，请刷新页面');
+    const unavailable=stage===lastStop?model.horizon.failed:stage>=5&&model.unavailable||stage>=7&&model.fieldMissing||stage>=10&&model.webMissing;
+    title.lastElementChild.hidden=stage!==lastStop&&!remoteWeb&&!measuring&&!unavailable;
+    if(unavailable)updateText(title.lastElementChild,model.horizon.failed&&stage===lastStop?'微波背景观测图暂时不可用':model.webMissing?'宇宙网数据暂时不可用，请刷新页面':model.fieldMissing?'河外星系数据暂时不可用':'银河分布图加载失败，请刷新页面');
     rail.style.setProperty('--step',Math.min(100,(nearCore?6:pose.level)*100/lastStop)+'%');
     const verb=zoom.playing?'暂停镜头':pose.level>=lastStop?'重新播放':nearCore?'返回银河系':'继续拉远';
     if(status!==verb){
@@ -323,7 +328,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         const core=id==='greatAttractor'||id==='laniakea';
         const weight=id==='laniakea'?smoothstep(far,.46,1):id==='greatAttractor'?1-smoothstep(far,0,.46):
           close||id==='cluster100003'||id==='cluster200002'||id==='cluster100006'?1-far:1;
-        const alpha=weight*smoothstep(mpc,close?8:27,close?23:80);
+        const alpha=weight*smoothstep(mpc,close?8:27,close?23:80)*(1-smoothstep(mpc,470,850));
         if(alpha<.05)continue;
         const pt=project(pos.x,pos.y,pos.z);
         if(!pt||pt[2]<.07*pose.dist/(LY*AU))continue;
@@ -364,5 +369,5 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     }
     for(const [id,pin] of markers)if(!seen.has(id))pin.hidden=true;
   }
-  return {show,local,update,hitProxima,pick};
+  return {show,local,update,hitProxima,pick,openCmb:cmb.open};
 }

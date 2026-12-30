@@ -115,7 +115,7 @@ observer.wheel(1.09);observer.advance(.04);
 assert.ok(observer.current.level>turning,'wheel must interrupt a longer zoom at the current position');
 observer.seek(2);observer.advance(.04);observer.toggle();
 assert.ok(!observer.moving,'pause should work between any two stops');
-assert.equal(tourDuration,169);
+assert.equal(tourDuration,199);
 for(const speed of [1,.5,2]){
   observer.seek(0,true);observer.toggle();
   assert.equal(observer.pace,speed);

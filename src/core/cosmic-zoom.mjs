@@ -30,6 +30,7 @@ const crossing=new T.CatmullRomCurve3([
 const axisZ=new T.Vector3(0,0,1);
 const galacticNorth=new T.Vector3(0,1,0).applyQuaternion(galacticFrame);
 export const R0=8160*3.26156; // kpc scale of the ESA reconstruction, Sun at (0.5, 0.704).
+export const horizonLy=46.5e9;
 export const stages=[
   ['earth','地球','日地平均距离约 1 AU'],
   ['solar','太阳系','海王星轨道半径约 30 AU'],
@@ -42,7 +43,8 @@ export const stages=[
   ['group','本星系群','太阳到仙女座星系约 248 万光年 · 约 25 个银盘直径'],
   ['virgo','室女座星系团','距太阳约 5380 万光年 · 部分暗弱星系为模拟'],
   ['laniakea','拉尼亚凯亚超星系团','跨度约 5.2 亿光年 · 暖色标示本超星系团所在区域'],
-  ['web','宇宙网','近邻宇宙 · 星系巡天与密度重建，细丝为模拟']
+  ['web','宇宙网','近邻宇宙 · 星系巡天与密度重建，细丝为模拟'],
+  ['universe','可观测宇宙','今天的直径约 930 亿光年']
 ];
 export const lastStop=stages.length-1;
 const localStart=6.55;
@@ -53,7 +55,7 @@ const upper=lastStop+.35;
 const journey=[
   [0,0,.048],[18,1,.07],[22,2,.095],[35,3,.075],[43,4,.052],
   [66,5,.048],[77,6,.117],[85,7,.106],[100,8,.052],[120,8.75,.030],[129,9,.044],
-  [151,10,.055],[169,11,0]
+  [151,10,.055],[169,11,.042],[199,12,0]
 ];
 export const tourDuration=journey.at(-1)[0];
 function levelAt(time){
@@ -326,7 +328,11 @@ export function cosmicZoom(){
     const group=LY*Math.max(1200000,side/Math.max(w,h)*(aspect<1?4560000+1650000*shortPhone:3680000));
     const virgo=LY*(aspect<1?16300000:15300000);
     const basin=LY*mpcLy*(aspect<1?167:154),web=LY*mpcLy*(aspect<1?466:442);
-    return [v.source>=0?v.span:2.4,67,134,252000,26*LY,18100*LY,full,nearby,group,virgo,basin,web].map(Math.log);
+    // The horizon is a sphere, so frame its tangent cone, not a flat disk.
+    const focal=Math.max(w*.87,h*1.09)*(aspect<1?.78-.09*shortPhone:Math.min(.93,.79*aspect));
+    const diameter=Math.min(.89*w,h*(h<=500?.62:.68));
+    const horizon=LY*horizonLy*Math.hypot(2*side/diameter,side/focal);
+    return [v.source>=0?v.span:2.4,67,134,252000,26*LY,18100*LY,full,nearby,group,virgo,basin,web,horizon].map(Math.log);
   }
   function scaleAt(n){
     if(n<view.start&&view.start>0)return lerp(Math.log(.01),Math.log(view.span),n/view.start);
@@ -469,8 +475,8 @@ export function cosmicZoom(){
       if(n>9){
         // Turn from the Virgo sightline to the supergalactic plane. Tilt
         // the last view slightly to separate structures at different depths.
-        const wide=smoothstep(n,9.88,11.08);
-        extra.setFromEuler(angles.set(-.19+.36*wide,2.91+.40*wide,(portrait?1.18:-.16)+.36*wide))
+        const wide=smoothstep(n,9.88,11.08),out=smoothstep(n,11,12);
+        extra.setFromEuler(angles.set(-.19+.36*wide-.31*out,2.91+.40*wide+.79*out,(portrait?1.18:-.16)+.36*wide-.19*out))
           .premultiply(supergalactic);
         base.slerp(extra,smoothstep(n,9,10.04));
       }
@@ -493,7 +499,7 @@ export function cosmicZoom(){
     let y=lerp(lerp(compact?.45:.46,compact?.482:.48,local),v.y,entry)
       +overview*(portrait?.058:-.020)+neighbours*(portrait?-.084-.015*shortPhone:-.04);
     x=lerp(x,.5,group)+v.dx+(portrait?0:.065)*pan;
-    y=lerp(y,.48,group)+v.dy+(portrait?.078:0)*pan;
+    y=lerp(y,.48-(portrait?.035:.023)*smoothstep(n,11,12),group)+v.dy+(portrait?.078:0)*pan;
     const isolation=v.source>=0?1-smoothstep(n,.12,.78):0;
     if(v.source===3)target.copy(earth).multiplyScalar(1-(v.uniform?smoothstep(span,.9,5.4):smoothstep(span,5,60)*smoothstep(n,.2,.88)));
     else target.fromArray(v.offset).multiplyScalar(entry);
@@ -512,7 +518,8 @@ export function cosmicZoom(){
       // keeps the same heliocentric position on either side of Virgo.
       if(n>9){
         const sizeMpc=span/(LY*mpcLy);
-        arm.lerp(basinFocus,smoothstep(sizeMpc,5,149)).lerp(webFocus,smoothstep(n,10,11));
+        arm.lerp(basinFocus,smoothstep(sizeMpc,5,149)).lerp(webFocus,smoothstep(n,10,11))
+          .multiplyScalar(1-smoothstep(n,11,11.68));
       }
     }
     arm.multiplyScalar(LY*AU).applyQuaternion(galacticFrame);
@@ -545,7 +552,7 @@ export function cosmicZoom(){
     const surveyWeight=s?smoothstep(rangeMpc,30,50)*weight:0;
     const mapLevel=Math.max(s?.outerLevel?lerp(n,Math.max(n,s.outerLevel),weight):n,9.6*surveyWeight);
     const fieldMpc=dist*size/(f*LY*AU*mpcLy);
-    if(mapLevel>6.8)camera.far=Math.max(camera.far,(s?here*AU:dist)+LY*AU*(mapLevel>8.9?620*mpcLy:245000000));
+    if(mapLevel>6.8)camera.far=Math.max(camera.far,(s?here*AU:dist)+LY*AU*(mapLevel>10.95?horizonLy:mapLevel>8.9?620*mpcLy:245000000));
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8]=1-2*x;
     camera.projectionMatrix.elements[9]=2*y-1;
@@ -564,7 +571,7 @@ export function cosmicZoom(){
       paths:1-smoothstep(span,151,535),belt:smoothstep(span,59,127)*(1-smoothstep(span,164,630))*Math.min(1,174/span),
       stage:icy||s?.skyOnly?3:n<.56&&v.source>=0?0:n<1.52?1:n<2.49&&span<960?2:n<3.51?3:n<4.8?4:n<5.51?5:n<localStart?6:mapLevel<7.6?7:mapLevel<8.60?8:9};
     if(s?.galaxy&&weight>.5)lastPose.stage=mapLevel<7.6?7:mapLevel<8.60?8:9;
-    if(mapLevel>8.9&&(fieldMpc>18||surveyWeight>.1))lastPose.stage=fieldMpc<275?10:11;
+    if(mapLevel>8.9&&(fieldMpc>18||surveyWeight>.1))lastPose.stage=fieldMpc<275?10:fieldMpc<5000?11:12;
     return lastPose;
   }
   return {begin,frame,seek,wheel,drag,advance,reset,toggle,restore,hold,anchor,take,adopt,focusCore,focusIce,focusGalaxy,flyTo,look,key,stop,
