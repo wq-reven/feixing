@@ -3,7 +3,7 @@ import {solarBodies as bodies,diameterScale,flightAU,mapKm,spinPhase,MOON,PLUTO,
 import {regions as solarRegions} from './astronomy/solar-regions.mjs';
 import {AU,elementsAt,pointAt,displayAxes,RAD,TAU,DAY,J2000} from './astronomy/orbits.mjs';
 import {makeMoons} from './planets/moons.mjs';
-import {satelliteCamera,moonAngles,moonFrame,captureApproach,approachBlend} from './core/satellite-view.mjs';
+import {satelliteCamera,moonAngles,moonFrame,captureApproach,parentApproach,approachBlend} from './core/satellite-view.mjs';
 import {openKernel} from './astronomy/ephemeris.mjs';
 import {previewDays} from './astronomy/calendar.mjs';
 import {createTimeline} from './core/timeline.mjs';
@@ -49,6 +49,23 @@ const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp;
 const ZERO=new T.Vector3(), homeYaw=45*RAD;
 const origin=new T.Vector3(), offset=new T.Vector3(), viewPos=new T.Vector3();
 
+// compileAsync links shaders, but the driver can defer pipeline creation to
+// the first real draw. Poll once per refresh without blocking the UI thread.
+function afterFirstDraw(gl,ready){
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!sync){ready();return}
+  gl.flush();
+  const deadline=performance.now()+2000;
+  function check(){
+    if(!gl.isContextLost()&&performance.now()<deadline&&gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED){
+      requestAnimationFrame(check);return;
+    }
+    gl.deleteSync(sync);
+    ready();
+  }
+  requestAnimationFrame(check);
+}
+
 async function run(){
   const timeline=createTimeline(state);
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -59,6 +76,7 @@ async function run(){
   const dpr={value:1},resolution={value:new T.Vector2()};
   const quality=motionResolution(renderer,dpr);
   let firstFrame=true,dirty=true,travelled=0,portrait=false;
+  let primingOrion=false,orionReady=false;
   const [resources]=await Promise.all([createResources(renderer,state.profile,()=>{dirty=true}),
     openKernel().catch(e=>console.warn('星历不可用，改用近似轨道',e))]);
   const {textures}=resources;
@@ -119,7 +137,9 @@ async function run(){
   const axis=new T.Vector3(0,1,0).applyQuaternion(objects[3].group.quaternion);
   const polarSpin=new T.Quaternion(),followView=new T.Quaternion(),lookAngles=new T.Euler(0,0,0,'YXZ');
   const cameraPole=new T.Vector3();
-  let approach=null;
+  let approach=null,moonLock=null;
+  // Outward logarithmic wheel travel waiting at a scale boundary.
+  let pendingOut=0;
   const moons=makeMoons(system,objects,textures,resolution,visit);
   const worlds=objects.concat(moons.list);
   const worldId=b=>!b?null:b.orbitRadius?-1-b.index:worlds.indexOf(b);
@@ -268,6 +288,7 @@ async function run(){
     }
     if(state.physical)moons.locateAll(state);
     else if(state.focus===MOON)moons.prepareMoon(state);
+    else if(nav.tracked?.parent)moons.prepareMoon(state,nav.tracked);
   }
   updateLocations();
   // Arrange visible longitudes of the texture maps without changing the orbits.
@@ -295,7 +316,7 @@ async function run(){
   }
   function captureView(){
     if(firstFrame)return null;
-    return {scene:sceneSettings(state),daysPerSecond:state.rate,approach:state.focus>MOON?approach:null,
+    return {scene:sceneSettings(state),daysPerSecond:state.rate,approach:state.focus>=MOON?approach:null,
       rock:rock.index,flightRock:worldId(flightRock),nav:nav.snapshot(worldId),
       yaw,pitch,manualRoll,zoom,shiftX,shiftY,standOff,ground:ground&&{...ground},travelled,
       freeLens,lensLimit,freeEarthFrame,ringZoom:rings.snapshot(),cosmic:trip.snapshot()};
@@ -311,6 +332,7 @@ async function run(){
     flight=null;
     Object.assign(state,sceneSettings(saved.scene));
     approach=saved.approach??null;
+    pendingOut=0;moonLock=null;
     state.moonBlend=approachBlend(approach,saved.zoom);
     state.flightView=saved.nav?.base?nav.view:null;
     state.hover=-1;
@@ -334,6 +356,7 @@ async function run(){
     goTo(...args);
   }
   function beginTrip(){
+    pendingOut=0;moonLock=null;
     // Match the apparent disc at entry while changing the local coordinate
     // unit from the compressed inspection model to a true AU.
     const subject=objects[state.focus];
@@ -472,7 +495,7 @@ async function run(){
   function goTo(index,keepView=false,selected=belt.guide){
     manualRoll=0;
     if(index>=MOON+moons.list.length||index< -1||!Number.isInteger(index))return;
-    approach=null;state.moonBlend=1;
+    approach=moonLock=null;pendingOut=0;state.moonBlend=1;
     launch=false;
     if(state.cosmic){
       fade.begin(camera);
@@ -551,6 +574,7 @@ async function run(){
   }
   function toggleFlight(){
     if(!pose)return;
+    pendingOut=0;moonLock=null;
     if(state.cosmic){
       views.record();trip.look();dirty=true;return;
     }
@@ -581,12 +605,13 @@ async function run(){
     dirty=true;
   }
   function enterFlight(){
-    if(state.focus>MOON){
+    if(state.focus>=MOON){
       const m=bodyAt(state.focus),old=m.rad;
+      const local=pose.target.clone().sub(m.pos);
       state.flightView=nav.view;state.focus=-1;state.moonFlight=true;approach=null;
       updateLocations();
       const ratio=m.rad/old;
-      const entry={...pose,body:m,target:m.pos,dist:pose.dist*ratio};
+      const entry={...pose,body:m,target:local.multiplyScalar(ratio).add(m.pos),dist:pose.dist*ratio};
       nav.begin(entry,camera,true,worlds);
       freeLens=desiredLens=focal/skyFocal(width,height,zoom);
       lensLimit=Math.max(1,freeLens*8);goalZoom=zoom;
@@ -622,10 +647,26 @@ async function run(){
     state.storm=false;
     state.backlight=state.manualAim=state.night=state.daySide=state.satelliteView=state.localOrbits=false;
   }
-  function approachMoon(m,factor){
-    const frame=moonFrame(m,'sun',width,height,studyFrame(false));
-    if(m.px>=frame.radius*.89||camera.isOrthographicCamera){goTo(m.id);return}
+  function satelliteFrame(m,mode){
+    const frame=studyFrame(false);
+    // Meet the lunar terrain camera at its native 1x focal length.
+    if(m.id===MOON)return {x:frame.nx,y:frame.ny,radius:frame.radius,
+      f:state.accurate?skyFocal(width,height,1):mapFocal};
+    return moonFrame(m,mode,width,height,frame);
+  }
+  function systemFrame(i){
+    const radius=compact?Math.min(width*.418,(height-365)*.417):Math.min(height*.324,width*.294);
+    return {x:compact?.5:.637,y:studyFrame(i===3).ny,radius:radius/moons.outerRadius(i,state.scale),
+      f:state.accurate?skyFocal(width,height,1):state.scale===1?mapFocal*100:mapFocal};
+  }
+  function approachMoon(m,factor,x,y){
+    const frame=satelliteFrame(m,'sun');
+    const lock={x,y};
+    if(m.px>=frame.radius*.89||camera.isOrthographicCamera){
+      goTo(m.id);moonLock=lock;cameraPose(0);return;
+    }
     const start=captureApproach(m,camera,pose,focal,width,height,frame);
+    moonLock=lock;
     approach={...start,prior:{yaw,pitch,manualRoll,zoom,shiftX,shiftY,standOff,
       satelliteView:state.satelliteView,localOrbits:state.localOrbits,manualAim:state.manualAim}};
     state.focus=m.id;state.moonView='sun';state.moonBlend=0;state.titanSurface=false;
@@ -640,8 +681,30 @@ async function run(){
     ({zoom,yaw,pitch,manualRoll,shiftX,shiftY,standOff}=saved);
     goalZoom=zoom;pendingYaw=pendingPitch=0;
     state.focus=m.parent;state.satelliteView=saved.satelliteView;state.localOrbits=saved.localOrbits;
-    state.manualAim=saved.manualAim;approach=null;
+    state.manualAim=saved.manualAim;approach=moonLock=null;
     ui.updateFocus();dirty=true;
+  }
+  function zoomSatellite(factor,x,y){
+    const m=bodyAt(state.focus);
+    if(!approach&&goalZoom*factor>1){
+      approach=parentApproach(m,objects[m.parent],camera,state.scale,width,height,
+        satelliteFrame(m,state.moonView),systemFrame(m.parent));
+      state.manualAim=true;
+    }
+    // A label or a tiny disk can be several pixels from the pointer.
+    // Keep the selected centre until the user aims at a different point.
+    if(moonLock&&Math.hypot(x-moonLock.x,y-moonLock.y)>(pointers.size>1?12:3))moonLock=null;
+    const frame=satelliteFrame(m,state.moonView);
+    const cx=(approach&&!approach.direct?approach.sx:frame.x)+shiftX;
+    const cy=(approach&&!approach.direct?approach.sy:frame.y)+shiftY;
+    const outside=Math.hypot(x-m.screen.x,y-m.screen.y)>m.px;
+    const pin=moonLock||factor<1&&(outside||m.px<8);
+    zoomX=pin?cx:x/width;zoomY=pin?cy:y/height;
+    const limit=approach?.start??1;
+    const wanted=goalZoom*factor;
+    if(wanted>limit)pendingOut=Math.log(wanted/limit);
+    goalZoom=wanted>=limit*(1-1e-8)?limit:Math.max(wanted,m.id===MOON?1/64:1/8);
+    dirty=true;
   }
   function cameraPose(dt){
     const i=state.focus,b=bodyAt(i);
@@ -659,22 +722,24 @@ async function run(){
     }
     const previousZoom=zoom;
     let magnification;
-    zoom=zoomStep(zoom,goalZoom,dt);
+    // A boundary with more travel queued is a waypoint, not a stop.
+    zoom=pendingOut>0&&goalZoom>=zoom?Math.min(goalZoom,zoomStep(zoom,goalZoom*Math.exp(Math.min(1,pendingOut)),dt)):
+      zoomStep(zoom,goalZoom,dt);
     if(Math.abs(zoom-goalZoom)<Math.min(.00001,goalZoom*.0004))zoom=goalZoom;
-    if(i>MOON){
+    if(i>MOON||i===MOON&&approach&&zoom>=1){
       if(approach&&zoom>=approach.start&&goalZoom===approach.start){
         retreatToParent(b);
         return cameraPose(0);
       }
       state.moonBlend=approachBlend(approach,zoom);
       moons.prepareMoon(state,b);
-      const frame=moonFrame(b,state.moonView,width,height,studyFrame(false));
+      const frame=satelliteFrame(b,state.moonView);
       if(!state.manualAim&&(state.moonView==='parent'||state.moonView==='backlit'))
         ({yaw,pitch,roll:manualRoll}=moonAngles(b,state.moonView,frame));
       if(previousZoom!==zoom){
         const scale=previousZoom/zoom-1;
-        shiftX+=((approach?.sx??frame.x)+shiftX-zoomX)*scale;
-        shiftY+=((approach?.sy??frame.y)+shiftY-zoomY)*scale;
+        shiftX+=((approach&&!approach.direct?approach.sx:frame.x)+shiftX-zoomX)*scale;
+        shiftY+=((approach&&!approach.direct?approach.sy:frame.y)+shiftY-zoomY)*scale;
       }
       camera=perspective;
       pose=satelliteCamera(camera,b,system.position,width,height,frame,zoom,yaw,pitch,manualRoll,shiftX,shiftY,approach,state.moonBlend);
@@ -750,9 +815,10 @@ async function run(){
         px=Math.min(px,Math.max(width*.09,room/2.79),height*.248);
       }
       if(state.satelliteView){
-        nx=compact?.5:.637;
-        const radius=compact?Math.min(width*.418,(height-365)*.417):Math.min(height*.324,width*.294);
-        px=radius/moons.outerRadius(i,state.scale);
+        const system=systemFrame(i);
+        nx=system.x;ny=system.y;px=system.radius;
+      }else if(i===MOON&&approach&&!approach.direct){
+        nx=approach.sx;ny=approach.sy;
       }
       if(state.backlight&&!state.manualAim&&i>0){
         const view=limbView(b,px/zoom,state.scale===0?mapFocal*lens:skyFocal(width,height,zoom)*lens,resolution.value);
@@ -811,6 +877,24 @@ async function run(){
       nx+=shiftX;ny+=shiftY;
     }
     let isolation=b?1:0,solarCloseup=i===0?1:0;
+    let exitZoom=0;
+    if(i>=0&&i<MOON){
+      // A focused camera can back out into the live map in its original
+      // projection. Frame the outer orbits even for an edge-on view.
+      const span=Math.max(HOME_DISTANCE,226*mapFocal/Math.min(width,height));
+      const radius=compareRock?0:b?.rad??rock.rad;
+      const base=state.accurate||compareRock?dist:Math.sqrt(Math.max(0,(dist-radius)*(dist+radius)));
+      const unit=base/(b?distanceZoom:zoom);
+      exitZoom=Math.max(1.35,span/unit);
+      if(zoom>1&&!flight){
+        const wide=T.MathUtils.smoothstep(zoom,1,exitZoom);
+        const reveal=T.MathUtils.smoothstep(Math.log(zoom),0,Math.log(exitZoom));
+        nx=lerp(nx,.5,wide);ny=lerp(ny,.5,wide);
+        origin.multiplyScalar(1-wide);
+        isolation*=1-reveal;
+        solarCloseup*=1-reveal;
+      }
+    }
     if(flight){
       const from=flight.from;
       flight.t=Math.min(1,flight.t+dt/flight.dur);
@@ -850,7 +934,7 @@ async function run(){
       }
     }
     focal*=lens;
-    pose={dist,mapDist,lens,azimuth:a,pitch:e,x:nx,y:ny,target:origin,isolation,solarCloseup,initial:defaultPitch(),roll,planetTransition};
+    pose={dist,mapDist,lens,azimuth:a,pitch:e,x:nx,y:ny,target:origin,isolation,solarCloseup,initial:defaultPitch(),roll,planetTransition,exitZoom};
     if(state.scale===0&&isolation>0&&i!==0){
       // Match the background and Sun to the close-up's perspective lens.
       // Preserve the panorama while the overview remains on screen.
@@ -875,7 +959,7 @@ async function run(){
         pitch=Math.asin(earth.y)*(far?-1:1);
       }
       // Follow the selected lunar longitude during close inspection.
-      camera.quaternion.setFromEuler(lookAngles.set(-pitch,yaw,0)).premultiply(b.group.quaternion);
+      camera.quaternion.setFromEuler(lookAngles.set(-pitch,yaw,manualRoll)).premultiply(b.group.quaternion);
       offset.set(0,0,eyeDistance).applyQuaternion(camera.quaternion);
       camera.position.copy(origin).add(offset);
     }
@@ -915,6 +999,18 @@ async function run(){
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     camera.updateMatrixWorld(true);
+    if(!flight&&!rings.active&&exitZoom&&zoom>=exitZoom*(1-1e-8)&&goalZoom>=zoom){
+      // Same eye, roll and scale on both sides of the handoff. Releasing
+      // the selected body also restores planet labels and map navigation.
+      state.focus=state.hover=-1;
+      state.satelliteView=state.localOrbits=state.storm=state.backlight=state.manualAim=false;
+      state.night=state.daySide=state.inner=state.outer=false;
+      yaw=a;pitch=e;manualRoll=roll;
+      shiftX=shiftY=standOff=0;
+      zoom=goalZoom=freeLens=desiredLens=1;
+      nav.begin(pose,camera,false);
+      ui.updateFocus();dirty=true;
+    }
     if(rings.active){
       const close=rings.apply(dt,camera,ringCamera,pose,focal,system.position,width,height);
       if(close){camera=ringCamera;pose=close;focal=close.skyFocal}
@@ -936,10 +1032,10 @@ async function run(){
     proj.set((proj.x+1)*width*.5,(1-proj.y)*height*.5,proj.z);
     b.onScreen=b.depth>0&&proj.x>=0&&proj.x<=width&&proj.y>=0&&proj.y<=height;
     const solo=state.cosmic?trip.current.source:state.focus>=0?state.focus:flight?.before;
-    const host=solo>MOON?bodyAt(solo).parent:solo;
+    const host=solo>=MOON?bodyAt(solo).parent:solo;
     const shown=state.uniformTrip||pose.isolation<.73||i===solo||i===host||b.parent===host||state.cosmic&&pose.level>.29;
     const margin=b.px*(i===0?6.7:i===6||i===7?2.45:1.35);
-    const resolved=camera===comparison||b.px>.23||(state.physical&&(i>=0||b.px*dpr.value>.12));
+    const resolved=i===state.focus||camera===comparison||b.px>.23||(state.physical&&(i>=0||b.px*dpr.value>.12));
     const inRings=i===6&&camera.isPerspectiveCamera&&viewPos.lengthSq()<9*b.rad*b.rad;
     b.group.visible=shown&&(inRings||resolved&&b.depth>0&&proj.x+margin>=0&&proj.x-margin<=width&&proj.y+margin>=0&&proj.y-margin<=height);
     if(b.group.visible)b.update(camera,state.days-modelEpoch,state.seconds,state.photosphere,state.playing?state.rate:0,dpr.value);
@@ -972,6 +1068,7 @@ async function run(){
       ui.updateDate();
     }
     fade.update(dt,!!(press?.drag||pointers.size>1||nav.moving()));
+    if(state.cosmic)galaxy.renderArms(renderer,camera);
     renderer.render(scene,camera);
     if(state.cosmic){
       if(!(pose.proximaProgress>.13))tripUI.update(pose,width,height,moons.moon);
@@ -988,6 +1085,13 @@ async function run(){
       if(state.cosmic&&((pose.mapLevel>=4.6||trip.current.free?.core)&&!galaxy.ready&&!galaxy.unavailable||
           pose.mapLevel>=7&&!galaxy.fieldReady)){
         document.querySelector('#loading span').textContent=pose.mapLevel>=7?'正在载入星系群':'正在载入银河系';
+        return;
+      }
+      if(orionPreview&&state.cosmic&&pose.level===5&&galaxy.ready&&!orionReady){
+        if(!primingOrion){
+          primingOrion=true;
+          afterFirstDraw(renderer.getContext(),()=>{orionReady=true;dirty=true;last=0});
+        }
         return;
       }
       firstFrame=false;
@@ -1150,39 +1254,40 @@ async function run(){
       }
       dirty=true;return;
     }
+    if(pendingOut){
+      factor*=Math.exp(pendingOut);
+      pendingOut=0;
+    }
     if(factor>1&&!flight&&!rings.active&&desiredLens<=1){
-      const earth=(state.focus===3||state.focus===0)&&!state.satelliteView&&goalZoom*factor>1.23&&zoom>=.85;
       const range=nav.view.active?nav.desiredDistance:pose.dist;
-      const edge=state.physical?180*flightAU:state.outer?focal*54*AU/Math.min(width*.455,height*(compact?.33:.57)):HOME_DISTANCE*2.36;
-      if(earth||state.focus<0&&range*factor>edge){
-        const remaining=earth?Math.max(1,goalZoom/zoom):Math.max(1,range/pose.dist);
+      const edge=state.physical?180*flightAU:state.outer?focal*54*AU/Math.min(width*.455,height*(compact?.33:.57)):
+        Math.max(HOME_DISTANCE*2.36,242*mapFocal/Math.min(width,height));
+      if(state.focus<0&&range*factor>edge){
+        const remaining=Math.max(1,range/pose.dist);
         zoomOutToSpace(factor*remaining,x/width,y/height);
         return;
       }
     }
     if(!flight&&!rings.active&&factor<1&&state.focus>=3&&state.focus<=8&&!state.storm&&!state.backlight){
-      const moon=moons.pick(state.focus,x,y,pointers.size>1);
+      const moon=moons.pick(state.focus,x,y,pointers.size>1,node);
       if(moon){
-        if(moon.id===MOON)goTo(MOON);
-        else approachMoon(moon,factor);
+        approachMoon(moon,factor,x,y);
         return;
       }
     }
-    if(state.focus>MOON){
+    if(state.focus>=MOON){
       const m=bodyAt(state.focus);
-      if(!approach&&factor>1&&goalZoom*factor>1.85){
-        state.satelliteView=state.localOrbits=true;
-        goTo(m.parent,true);return;
-      }
-      // The centre of an unresolved moon is more precise than an integer
-      // mouse coordinate. Release the snap as soon as the pointer moves.
-      const pin=approach&&Math.hypot(x-approach.sx*width,y-approach.sy*height)<1.5;
-      zoomX=pin?approach.sx:x/width;zoomY=pin?approach.sy:y/height;
-      goalZoom=clamp(goalZoom*factor,1/8,approach?.start??1.85);
-      dirty=true;return;
+      if(state.focus===MOON&&factor<1&&zoom<=1)protectLimb(m,x,y);
+      zoomSatellite(factor,x,y);
+      return;
     }
+    const ringTravel=rings.remaining;
     if(!flight&&!state.roaming&&(state.focus===6||state.focus<0)&&
        (rings.active||!node?.closest('.name'))&&rings.wheel(factor,x/width,y/height,camera,focal,width,height)){
+      if(factor>1){
+        pendingOut=Math.max(0,Math.log(factor)-ringTravel);
+        zoomX=x/width;zoomY=y/height;
+      }
       nav.settle();
       pendingYaw=pendingPitch=0;goalZoom=zoom;
       dirty=true;return;
@@ -1205,12 +1310,13 @@ async function run(){
           dirty=true;return;
         }
       }
-      const planet=label?objects.find(b=>b.label===label):(state.flightView&&nearbyWorld(x,y,true))||objects[labels.pick(x,y)]||
+      const satellite=!label&&moons.pick(null,x,y,pointers.size>1);
+      const planet=label?objects.find(b=>b.label===label):satellite||(state.flightView&&nearbyWorld(x,y,true))||objects[labels.pick(x,y)]||
         (nav.tracked&&Math.hypot(x-nav.tracked.screen.x,y-nav.tracked.screen.y)<nav.tracked.px?nav.tracked:null);
       const body=planet||belt.pick(x,y,factor<1?9:3,nav.tracked);
       // Use the actual depth of the selected asteroid. Snap a tiny marker
       // to its centre so repeated wheel ticks cannot drift between rocks.
-      if(body&&(label||(!planet&&body.px<9)||(state.accurate&&body.px<3))){x=body.screen.x;y=body.screen.y}
+      if(body&&(label||((!planet||satellite)&&body.px<9)||(state.accurate&&body.px<3))){x=body.screen.x;y=body.screen.y}
       const side=Math.min(width,height);
       if(state.flightView&&planet&&planet.px>side*.45){
         factor=Math.pow(factor,clamp(side*.45/planet.px,.32,1));
@@ -1219,28 +1325,31 @@ async function run(){
     }else{
       const range=state.focus>=3?moons.outerRadius(state.focus,state.scale):1;
       const compareRock=state.focus===BELT&&state.scale!==0;
-      const surface=state.focus===3||state.focus===4||state.focus===PLUTO||state.focus===MOON;
-      const limit=state.focus===0||state.focus===4?1/16:state.focus===MOON?1/64:
+      const surface=state.focus===3||state.focus===4||state.focus===PLUTO;
+      const limit=state.focus===0||state.focus===4?1/16:
         state.focus===3?1/earthZoomLimit(state.profile,zoom,goalZoom):state.focus===BELT?.36:1/8;
       const minZoom=compareRock&&!state.rockDetail?.36*rock.km/bodies[4].km:state.satelliteView?.38/range:limit;
-      const maxZoom=state.focus===BELT?Math.min(650,120/rock.rad):state.satelliteView?4:Math.max(4,range*1.55);
-      if(surface&&!state.satelliteView&&factor<1){
+      const maxZoom=pose.exitZoom||Math.max(4,range*1.55);
+      if(state.focus!==BELT&&!state.satelliteView&&factor<1){
         const b=bodyAt(state.focus);
         const ratio=Math.hypot(x-b.screen.x,y-b.screen.y)/b.px;
         if(ratio>1){
           x=b.screen.x;y=b.screen.y;
-        }else if(camera.isPerspectiveCamera&&pose.lens===1&&ratio>.35){
-          // Don't move through the horizon of a non-central destination.
-          // A longer lens keeps the selected terrain in sight near the limb.
-          const d=b.depth/b.rad,s=Math.max(.00001,d*d-1),q=ratio*ratio/s;
-          const z=Math.max(.01,(q*d+Math.sqrt(1-ratio*ratio))/(1+q)-.02);
-          standOff=Math.max(standOff,Math.min(zoom,zoom*Math.sqrt((1/(z*z)-1)/s)));
-        }
+        }else if(surface)protectLimb(b,x,y);
       }
       zoomX=x/width;zoomY=y/height;
+      if(goalZoom*factor>maxZoom)pendingOut=Math.log(goalZoom*factor/maxZoom);
       goalZoom=clamp(goalZoom*factor,minZoom,maxZoom);
     }
     dirty=true;
+  }
+  function protectLimb(b,x,y){
+    // Switch to an optical lens before the chosen terrain goes over the horizon.
+    const ratio=Math.hypot(x-b.screen.x,y-b.screen.y)/b.px;
+    if(!camera.isPerspectiveCamera||pose.lens!==1||ratio<=.35||ratio>1)return;
+    const d=b.depth/b.rad,s=Math.max(.00001,d*d-1),q=ratio*ratio/s;
+    const z=Math.max(.01,(q*d+Math.sqrt(1-ratio*ratio))/(1+q)-.02);
+    standOff=Math.max(standOff,Math.min(zoom,zoom*Math.sqrt((1/(z*z)-1)/s)));
   }
   function zoomOutToSpace(factor,u,v){
     beginTrip();
@@ -1418,11 +1527,11 @@ async function run(){
       dirty=true;
     }
     director.tick(dt);
-    // A fast burst can end before the local zoom has crossed the entry
-    // threshold. Continue to the same target without needing another tick.
-    if(!state.cosmic&&!flight&&!state.satelliteView&&!director.space&&
-        (state.focus===0||state.focus===3)&&zoom>=.85&&goalZoom>1.23&&goalZoom>zoom){
-      zoomOutToSpace(goalZoom/zoom,zoomX,zoomY);
+    // Consume the remainder only after the previous scale has been drawn.
+    if(pendingOut>0&&!state.cosmic&&!flight&&!rings.active&&!director.space&&pose&&zoom===goalZoom){
+      const factor=Math.exp(pendingOut);
+      pendingOut=0;
+      if(factor>1+1e-8)changeZoom(factor,zoomX*width,zoomY*height);
     }
     if(trip.moving){
       dirty=true;
@@ -1430,11 +1539,14 @@ async function run(){
     }
     const navigating=trip.moving||rings.moving||nav.moving()||freeLens!==desiredLens;
     if(navigating)dirty=true;
-    const moving=!!(press?.drag||pointers.size>1||now<motionUntil||pendingYaw||pendingPitch||zoom!==goalZoom||flight||fade.active||navigating||
+    // Set up the first visible frame of the Orion short link at the actual
+    // playback resolution, before the loader uncovers the WebGL canvas.
+    const enteringArms=firstFrame&&state.cosmic&&orionPreview;
+    const moving=!!(enteringArms||press?.drag||pointers.size>1||now<motionUntil||pendingYaw||pendingPitch||zoom!==goalZoom||flight||fade.active||navigating||
       state.cosmic&&state.playing&&pose?.coreRadii<3400);
     const activeSun=objects[0].group.visible&&!state.photosphere?objects[0].px:0;
     const localPlayback=!state.cosmic&&!director.space;
-    if(quality.update(dt,moving,state.playing,activeSun,localPlayback,!!flight)||wasMoving!==moving)dirty=true;
+    if(quality.update(enteringArms?0:dt,moving,state.playing,activeSun,localPlayback,!!flight)||wasMoving!==moving)dirty=true;
     wasMoving=moving;
     // The galactic year cannot be resolved at the simulation's time steps.
     // Keep the clock live without redrawing a stationary volume every tick.
@@ -1477,6 +1589,7 @@ async function run(){
   renderer.compile(scene,camera);
   // Optional, repeatable city previews. Keep the root URL heliocentric.
   const params=new URLSearchParams(location.search),city=params.get('earth');
+  const orionPreview=params.get('explore')==='orion';
   const tripPreviews={orion:5,group:7,virgo:8};
   if(params.get('sky')==='center'){yaw=compact?-2.97:-2.79;pitch=compact?.49:.29}
   const instant=previewDays(params.get('at')||'');

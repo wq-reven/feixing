@@ -10,6 +10,15 @@ const satellites=2560;
 const orientation={NGC3031:[330,59],NGC3034:[65,80],NGC5457:[39,18],NGC5194:[173,22],
   NGC4565:[-44.8,90],NGC4501:[140,59],NGC4321:[154.4,33],NGC4254:[68,30]};
 
+// Angular size for captions and picking, matching the field vertex shader.
+// Preserve the measured centre and return to true scale on close inspection.
+export function galaxyScale(mly,power,named){
+  const base=1+smoothstep(mly,.18,4)*1.3+smoothstep(mly,4,17)*.76;
+  const layer=named?1:.42*smoothstep(power,.48,.97);
+  const falloff=(1-.60*smoothstep(mly,5,19))*(1-smoothstep(mly,21,40));
+  return base+layer*falloff*2.68*mly/(1+.23*mly);
+}
+
 // Keep assigned cluster distances distinct from individual estimates.
 // Only the shared-distance subset gets an illustrative line-of-sight depth.
 export function unpackGalaxies(buffer){
@@ -62,7 +71,8 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
   for(const [key,values,size] of [['centre',pos,3],['axis',axis,3],['profile',profile,4]]){
     geo.setAttribute(key,new T.InstancedBufferAttribute(values,size));
   }
-  const uniforms={unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,clouds,virgoCentre:{value:virgoCentre}};
+  const uniforms={unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,clouds,
+    namedCount:{value:names.length},virgoCentre:{value:virgoCentre}};
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader:fieldVS,fragmentShader:fieldFS,
     transparent:true,depthTest:false,depthWrite:false,blending:T.CustomBlending,
     blendSrc:T.OneMinusDstColorFactor,blendDst:T.OneFactor}));
@@ -81,7 +91,7 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
       const depth=-eye.z/unitLy,range=eye.length()/unitLy;
       item.alpha=depth>0?(item.local?smoothstep(level,6.96,7.42)*(1-smoothstep(level,8.07,8.48)):
         smoothstep(level,7.04,7.96))*smoothstep(range/item.radius,.45,2.4):0;
-      const lift=item.local?1:1+smoothstep(range,180000,4000000)*1.3+smoothstep(range,4000000,17000000)*.76;
+      const lift=item.local?1:galaxyScale(range*1e-6,profile[4*item.index+1],true);
       item.size=depth>0?f*item.radius*lift/depth:0;
     }
   }
@@ -100,8 +110,10 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
       if(z<=0)continue;
       clip.copy(eye).applyMatrix4(camera.projectionMatrix);
       const d=Math.hypot((clip.x+1)*.5*w-x,(1-clip.y)*.5*h-y);
-      if(d>score||d>Math.max(touch?9:4,profile[4*i]*f/z))continue;
+      if(d>score)continue;
       if(z>70000000||local&&z>8000000)continue;
+      const lift=local?1:galaxyScale(eye.length()/unitLy*1e-6,profile[4*i+1],i<names.length);
+      if(d>Math.max(touch?9:4,profile[4*i]*f/z*lift))continue;
       score=d;hit=i;
     }
     return hit<0?null:{pos:new T.Vector3().fromArray(pos,3*hit),id:names[hit]?.id??'field'};

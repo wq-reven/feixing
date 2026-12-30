@@ -5,17 +5,20 @@ export const discVS=`
 uniform mat3 galacticView;
 uniform vec2 extent,shift;
 varying vec3 ray;
+varying vec2 starUV;
 void main(){
   ray=galacticView*vec3(position.xy*extent+shift,-1.);
+  starUV=.5+.5*position.xy;
   gl_Position=vec4(position.xy,.999,1.);
 }`;
 
 export const discFS=`
-uniform sampler2D atlas,clouds;
+uniform sampler2D atlas,clouds,armLight;
 uniform float opacity,footprint,extentLy,dpr;
 uniform vec3 origin;
 uniform int samples;
 varying vec3 ray;
+varying vec2 starUV;
 const vec3 weights=vec3(.26,.6,.14);
 
 vec3 barFrame(vec3 p){
@@ -208,7 +211,9 @@ void main(){
   float weight=smoothstep(.001,.014,radius)*(1.-smoothstep(1.8,12.,radius));
   float discGlow=.126*exp(-centreDist/.080)*smoothstep(.018,.28,radius);
   vec3 glow=vec3(1.,.68,.44)*(discGlow+.115*exp(-centreDist/.005));
-  gl_FragColor=vec4(light*opacity+glow*weight,1.);
+  // Stellar profiles already include the pixel footprint. Add them after
+  // tone mapping, at the same stage as the original additive point draw.
+  gl_FragColor=vec4(light*opacity+glow*weight+texture2D(armLight,starUV).rgb,1.);
 }`;
 
 // One vertex per star. As several stars project onto one pixel, the

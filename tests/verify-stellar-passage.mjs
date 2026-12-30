@@ -3,8 +3,18 @@ import assert from 'node:assert/strict';
 import {Vector3,PerspectiveCamera} from 'three';
 import {galacticFrame} from '../src/astronomy/frames.mjs';
 import {AU} from '../src/astronomy/orbits.mjs';
-import {cosmicZoom,LY} from '../src/core/cosmic-zoom.mjs';
-import {buildFields} from '../src/core/star-fields.mjs';
+import {cosmicZoom,LY,R0} from '../src/core/cosmic-zoom.mjs';
+import {associations,buildFields} from '../src/core/star-fields.mjs';
+
+// A face-on projection must sample the column above and below the Sun.
+// The old cylindrical cutoff left it completely empty inside 125 ly.
+const tracers=associations(new Uint8Array(512*512*4).fill(120),R0);
+const poles=[0,0];
+for(let i=0;i<tracers.pos.length;i+=3){
+  const x=tracers.pos[i],y=tracers.pos[i+1],z=tracers.pos[i+2];
+  if(Math.hypot(x,z)<70&&Math.abs(y)>110&&Math.abs(y)<280)poles[Number(y>0)]++;
+}
+assert.ok(poles.every(n=>n>100),'Missing stellar tracers on the Galactic polar axis');
 
 const {passage:{pos,batch}}=await buildFields({LY});
 const zero=new Vector3(),view=cosmicZoom(),width=1360,height=820;

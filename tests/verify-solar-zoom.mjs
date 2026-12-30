@@ -73,9 +73,14 @@ try{
     window.previousStep=value;
     return window.still>=3;
   });
-  const marker=()=>p.locator('[data-pin=sun]').evaluate(el=>{
-    const {x,y}=el.getBoundingClientRect();return {x,y};
-  });
+  const marker=async()=>{
+    // The Sun is a distance reference at galactic scales, hidden by default.
+    await p.click('#tripMeasure');
+    await p.waitForSelector('[data-pin=sun]:not([hidden]) .caption');
+    return p.locator('[data-pin=sun]').evaluate(el=>{
+      const {x,y}=el.getBoundingClientRect();return {x,y};
+    });
+  };
   const pin=await marker();
   // A single burst must pass through the map boundary and into the lens.
   await burst(pin.x,pin.y,.055/out);

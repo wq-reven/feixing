@@ -17,8 +17,8 @@ assert.ok(new Vector3(0,0,-1).applyQuaternion(galacticFrame).distanceTo(galactic
 assert.ok(new Vector3(-1,0,0).applyQuaternion(galacticFrame).distanceTo(galacticVelocity)<1e-9);
 const data=await readFile(new URL('../assets/data/neighbours.bin',import.meta.url));
 assert.equal(data.length,19463*8);
-const proxima=Math.hypot(data.readInt16LE(0),data.readInt16LE(2),data.readInt16LE(4))*3.26156/375;
-assert.ok(proxima>4.21&&proxima<4.25);
+const proximaDistance=Math.hypot(data.readInt16LE(0),data.readInt16LE(2),data.readInt16LE(4))*3.26156/375;
+assert.ok(proximaDistance>4.21&&proximaDistance<4.25);
 // Independent J2000 directions, allowing for the different choices of
 // centroid within the irregular Clouds. The Sun is at the origin.
 const checks={m31:[10.6847,41.269,2482047],m33:[23.462,30.66,2739710],
@@ -53,16 +53,24 @@ assert.ok(Math.abs(at(2).span-134)<1e-6);
 assert.ok(Math.abs(at(4).span/LY-26)<1e-6);
 // Project the catalogue entry, and a far source initially on exactly the
 // same ray. Rotation moves both. Translation separates only the near one.
-const sirius=new Vector3(...[0,2,4].map(k=>data.readInt16LE(8*8+k)*3.26156/375));
-assert.ok(Math.abs(sirius.length()-8.60)<.02);
-sirius.applyQuaternion(galacticFrame).multiplyScalar(LY*AU);
+const [proxima,sirius]=[0,8].map(i=>new Vector3(...[0,2,4].map(k=>data.readInt16LE(8*i+k)*3.26156/375))
+  .applyQuaternion(galacticFrame).multiplyScalar(LY*AU));
+assert.ok(Math.abs(sirius.length()/(LY*AU)-8.60)<.02);
 let crossing;
 for(const fps of [24,60,120]){
   observer.seek(3,true);observer.toggle();
   let far,delta=0,entry,exit;
-  for(let i=0;i<fps*6;i++){
+  const entered=new Map();
+  for(let i=0;i<fps*7;i++){
     observer.advance(1/fps);
     const view=observer.frame(width,height,earth,origin).camera;
+    for(const star of [proxima,sirius]){
+      if(entered.has(star))continue;
+      const projected=star.clone().applyMatrix4(view.matrixWorldInverse);
+      if(projected.z>=0)continue;
+      projected.applyMatrix4(view.projectionMatrix);
+      if(Math.abs(projected.x)<1&&Math.abs(projected.y)<1)entered.set(star,(i+1)/fps);
+    }
     const pt=sirius.clone().applyMatrix4(view.matrixWorldInverse);
     if(pt.z>=0)continue;
     pt.applyMatrix4(view.projectionMatrix);
@@ -73,16 +81,22 @@ for(const fps of [24,60,120]){
     }
     delta=Math.max(delta,Math.abs(pt.x-far.clone().project(view).x));
     exit=pt.x;
-    if((i+1)===fps*3){
+    if((i+1)===fps*5){
       if(crossing)assert.ok(crossing.distanceTo(pt)<1e-6,'frame rate must not change the stellar track');
       crossing=pt.clone();
     }
   }
+  assert.ok(entered.get(proxima)<1&&entered.get(sirius)>3,
+    'The Proxima system should enter before Sirius at '+fps+' fps');
   assert.ok(entry<-.6&&exit>.2&&delta>.8,'visible edge entry and parallax at '+fps+' fps');
 }
 assert.ok(crossing);
 assert.ok(at(6).target.clone().normalize().angleTo(galacticCenter)<1e-6);
 assert.ok(Math.abs(at(6).target.length()/(LY*AU)-R0)<1e-6);
+assert.equal(at(4).sunMarkerWeight,1);
+assert.ok(at(4.18).sunMarkerWeight>0&&at(4.18).sunMarkerWeight<1);
+for(const n of [4.4,4.55,5,6])assert.equal(at(n).sunMarkerWeight,0);
+observer.current.measuring=true;
 assert.equal(at(6).sunMarkerWeight,1);
 assert.ok(at(6.45).sunMarkerWeight>0&&at(6.45).sunMarkerWeight<1);
 for(const level of [6.55,6.8,7,7.5,8]){
@@ -237,8 +251,8 @@ try{
     assert.equal(await p.innerText('#tripTitle strong'),name);
     assert.ok(await p.isHidden('.tripScale')&&await p.isHidden('#tripTitle small'));
     assert.doesNotMatch(await p.innerText('#galaxyPins'),/光年|直径/);
-    if(n>=3)assert.ok(await p.isVisible('[data-pin=sun] .caption'));
-    if(n===4)assert.match(await p.innerText('#galaxyPins'),/比邻星/);
+    if(n>=3)assert.equal(await p.isVisible('[data-pin=sun] .caption'),n<=4);
+    if(n===4)assert.match(await p.innerText('#galaxyPins'),/三体系统/);
     if(n===5)assert.match(await p.innerText('#galaxyPins'),/猎户座旋臂/);
     if(n===4||n===5){
       const field=await sample();
@@ -320,6 +334,9 @@ try{
   assert.ok(await p.isHidden('[data-pin=sun] .caption'));
   await shot('virgo');
   await click('[data-stop=galaxy]');await settle(6);
+  assert.ok(await p.isHidden('[data-pin=sun] .caption'));
+  await click('#tripMeasure');
+  await p.waitForSelector('[data-pin=sun] .caption');
   assert.ok(await p.isVisible('[data-pin=sun] .caption'));
   assert.ok(await p.isHidden('[data-pin=mw] .caption'));
   if(mobile)await pinch(40,125);
@@ -336,9 +353,11 @@ try{
     await key('KeyR');await wait(720);
     await key('Digit3');await wait(1250);
     await p.mouse.move(width*.65,height*.48);await p.mouse.wheel(0,345);
-    await p.waitForSelector('#tripControls:not([hidden])');await wait(810);
+    await wait(810);
+    assert.ok(await p.isHidden('#tripControls'),'Earth must pass through the local map before a Galactic zoom');
+    assert.equal(await p.innerText('#focus span'),'地球');
     await p.mouse.wheel(0,-365);await p.mouse.wheel(0,-365);
-    await p.waitForSelector('#tripControls',{state:'hidden'});
+    await wait(810);
     assert.equal(await p.innerText('#focus span'),'地球');
     await key('Digit0');await wait(1280);
     await key('KeyZ');await wait(350);await key('KeyZ');await wait(100);
@@ -363,7 +382,13 @@ try{
       if(last!==t){last=t;clock+=1000/30}
       cb(clock);
     });
-    const gl=WebGL2RenderingContext.prototype,draw=gl.drawElementsInstanced;
+    const gl=WebGL2RenderingContext.prototype,draw=gl.drawElementsInstanced,points=gl.drawArrays;
+    gl.drawArrays=function(...args){
+      if(args[0]===this.POINTS&&args[2]===245760&&!window.armPass){
+        window.armPass={offscreen:!!this.getParameter(this.FRAMEBUFFER_BINDING),samples:this.getParameter(this.SAMPLES)};
+      }
+      return points.apply(this,args);
+    };
     gl.drawElementsInstanced=function(...args){
       const program=this.getParameter(this.CURRENT_PROGRAM);
       const shutter=this.getUniformLocation(program,'exposureTime');
@@ -373,6 +398,17 @@ try{
   });
   await p.goto(new URL('?explore=stars',p.url()).href,{timeout:65000});
   await p.waitForSelector('#loading.done',{state:'attached'});
+  await p.waitForFunction(()=>{
+    const pins=document.querySelector('#galaxyPins').innerText;
+    if(!pins.includes('三体系统')||pins.includes('天狼星'))return false;
+    document.querySelector('#tripPlay').click();
+    return true;
+  });
+  assert.doesNotMatch(await p.innerText('#galaxyPins'),/南门二|比邻星/);
+  assert.equal(await p.locator('[data-pin=star0] button:visible').count(),1);
+  assert.equal(await p.locator('[data-pin=star1],[data-pin=star2]').count(),0);
+  await shot('centauri');
+  await click('#tripPlay');
   const pass=await p.waitForFunction(()=>{
     const pin=document.querySelector('[data-pin=star8]:not([hidden])');
     if(!pin||+pin.style.opacity<.7)return false;
@@ -403,11 +439,15 @@ try{
   await p.waitForSelector('#tripControls[data-stage=orion]');
   await p.waitForSelector('#tripPlay[aria-label="暂停镜头"]');
   const initial=await level();
+  const armPass=await p.evaluate(()=>window.armPass);
+  assert.ok(armPass?.offscreen&&armPass.samples<=1,'Spiral stars should use a single-sample framebuffer');
   await p.waitForFunction(([n,end])=>parseFloat(document.querySelector('#tripStops').style.getPropertyValue('--step'))*end/100>n+.01,[initial,lastStop]);
   await click('#tripPlay');
   const stopped=await level();
   await wait(150);
   assert.ok(initial>=5&&stopped<5.51&&stopped===await level(),'Orion preview should play and pause on the regular tour');
+  const pausedArm=await sample();
+  assert.ok(pausedArm.error===0&&pausedArm.stars>500,'Star light missing after pausing direct playback');
   assert.deepEqual(errors,[]);
   console.log(mobile?'Mobile viewport':'Desktop','galaxy OK',{face,edge});
 }finally{await browser.close()}

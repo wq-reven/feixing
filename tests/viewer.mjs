@@ -14,7 +14,7 @@ export async function referenceDate(page){
 
 // Use current source even when dist/ has not been built yet. Run separately
 // from the interactive viewer so closing a test cannot stop the user's server.
-export async function openViewer(page,{live=false,timeout=35000,unexpected}={}){
+export async function openViewer(page,{live=false,timeout=35000,unexpected,search}={}){
   let url=process.argv.find(arg=>arg.startsWith('--url='))?.slice(6);
   if(!url){
     const server=await createServer({
@@ -34,5 +34,5 @@ export async function openViewer(page,{live=false,timeout=35000,unexpected}={}){
       return route.abort('internetdisconnected');
     });
   }
-  return page.goto(url,{timeout});
+  return page.goto(search?new URL(search,url).href:url,{timeout});
 }

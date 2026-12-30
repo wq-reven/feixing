@@ -79,6 +79,11 @@ vec3 iceAndRock(vec3 P,vec3 V,vec3 T,vec3 B,inout vec3 normal,vec3 map,float g,f
     if(kind!=2&&kind!=3&&geology!=2){
       vec2 crater=texture2D(craters,st*vec2(5.,2.5)+.014*field,-.23).rg-.502;
       slopes+=crater*(kind==6?.19:.40)*(1.-.76*valid)*(1.-cap);
+      // Keep fine relief anchored to the body as the lens resolves a
+      // small patch of an otherwise low-resolution icy surface.
+      float close=smoothstep(500.,1850.,pixels)*(1.-cap);
+      vec2 micro=texture2D(craters,st*vec2(57.,28.)+vec2(field,bump)*.036).rg-.502;
+      slopes+=micro*close*(kind==6?.10:.23);
     }
     normal=normalize(normal+detail*(T*slopes.x+B*slopes.y));
     base*=1.+detail*(.10*local+.098*(field-.53)+.067*fine);

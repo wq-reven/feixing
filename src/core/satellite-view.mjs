@@ -1,4 +1,5 @@
 import {Vector3,Quaternion,Euler,MathUtils} from 'three';
+import {satelliteDimensions} from '../astronomy/satellites.mjs';
 const {clamp,lerp,smoothstep}=MathUtils;
 const rotation=new Quaternion(),angles=new Euler(0,0,0,'YXZ'),offset=new Vector3(),target=new Vector3();
 
@@ -41,20 +42,59 @@ export function captureApproach(m,camera,pose,focal,w,h,frame){
   return {start:frame.radius/m.px,f:focal/h,x:pose.x,y:pose.y,sx:m.screen.x/w,sy:m.screen.y/h,
     yaw:angles.y,pitch:-angles.x,roll:angles.z};
 }
+// A satellite opened by name has no previous wide shot. Reconstruct the
+// parent frame from its current camera basis, including the user's roll.
+// Reuse the ordinary approach in reverse, without moving the live camera.
+export function parentApproach(m,host,camera,scale,w,h,frame,parent){
+  const dims=satelliteDimensions(m,host,scale);
+  const r=dims.radius*host.rad;
+  const distance=Math.hypot(host.rad,parent.f*host.rad/parent.radius);
+  const axis=dims.axis*(m.orbit.axisKm??m.axisKm)/m.axisKm;
+  offset.subVectors(m.pos,host.pos).multiplyScalar(axis*host.rad/m.axis)
+    .applyQuaternion(rotation.copy(camera.quaternion).invert());
+  // A direct near-side lunar view looks straight down the Earth–Moon
+  // line. Backing away along it would take the eye through Earth. Clear
+  // the limb with the smallest turn that leaves both disks visible.
+  const separation=Math.hypot(offset.x,offset.y);
+  const clearance=host.rad*1.14+r*1.2;
+  const avoid=offset.z<0&&separation<clearance;
+  if(avoid){
+    const axis=target.set(-offset.y,offset.x,0);
+    if(separation<host.rad*1e-5)axis.set(0,1,0);
+    const turn=Math.asin(Math.min(.96,clearance/offset.length()))-Math.atan2(separation,-offset.z);
+    rotation.setFromAxisAngle(axis.normalize(),turn);
+    offset.applyQuaternion(rotation.invert());
+    rotation.invert().premultiply(camera.quaternion);
+  }else rotation.copy(camera.quaternion);
+  const depth=distance-offset.z;
+  angles.setFromQuaternion(rotation,'YXZ');
+  const start=frame.radius*Math.sqrt(Math.max(0,depth*depth-r*r))/(r*parent.f);
+  return {direct:true,avoid,start:Math.max(1.01,start),f:parent.f/h,x:parent.x,y:parent.y,
+    sx:parent.x+parent.f*offset.x/(w*depth),sy:parent.y-parent.f*offset.y/(h*depth),
+    prior:{yaw:angles.y,pitch:-angles.x,manualRoll:angles.z,zoom:1,shiftX:0,shiftY:0,
+      standOff:0,satelliteView:true,localOrbits:true,manualAim:true}};
+}
 export function approachBlend(entry,zoom){
   return entry?1-smoothstep(Math.log(Math.max(1,zoom)),0,Math.log(entry.start)):1;
 }
 export function satelliteCamera(camera,m,system,w,h,frame,zoom,yaw,pitch,roll,dx,dy,entry,blend){
   const weight=1-blend;
-  const x=entry?lerp(entry.sx,entry.x,weight)+dx:frame.x+dx;
-  const y=entry?lerp(entry.sy,entry.y,weight)+dy:frame.y+dy;
+  const sx=entry&&!entry.direct?entry.sx:frame.x,sy=entry&&!entry.direct?entry.sy:frame.y;
+  // Fade local inspection offsets back to the original framing, so the
+  // last satellite frame and first parent frame agree even after a pan.
+  const x=entry?lerp(sx+dx,entry.x,weight):frame.x+dx;
+  const y=entry?lerp(sy+dy,entry.y,weight):frame.y+dy;
   const f0=entry?lerp(frame.f,entry.f*h,weight):frame.f;
   const lens=1/Math.min(1,zoom),f=f0*lens;
   const dist=m.rad*Math.hypot(1,f0*Math.max(1,zoom)/frame.radius);
   camera.quaternion.copy(m.group.quaternion).multiply(rotation.setFromEuler(angles.set(-pitch,yaw,roll)));
+  if(entry?.avoid){
+    const prior=entry.prior;
+    camera.quaternion.slerp(rotation.setFromEuler(angles.set(-prior.pitch,prior.yaw,prior.manualRoll)),smoothstep(weight,0,.72));
+  }
   target.copy(m.pos);
   if(entry&&weight>0){
-    offset.set((x-entry.sx-dx)*w,(entry.sy+dy-y)*h,0).multiplyScalar(dist/f).applyQuaternion(camera.quaternion);
+    offset.set((entry.x-entry.sx)*w,(entry.sy-entry.y)*h,0).multiplyScalar(weight*dist/f).applyQuaternion(camera.quaternion);
     target.add(offset);
   }
   camera.position.set(0,0,dist).applyQuaternion(camera.quaternion).add(target).add(system);

@@ -6,7 +6,8 @@ import {openViewer} from './viewer.mjs';
 import assert from 'node:assert/strict';
 const arg=(key,fallback)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.split('=')[1]??fallback;
 const fast=process.argv.includes('--fast'),local=process.argv.includes('--local'),oort=process.argv.includes('--oort');
-const arms=process.argv.includes('--arms'),passage=process.argv.includes('--stars');
+const direct=process.argv.includes('--direct');
+const arms=direct||process.argv.includes('--arms'),passage=process.argv.includes('--stars');
 // Combine --stars and --arms to measure the handoff in one continuous run.
 const virgo=process.argv.includes('--virgo');
 const start=passage?'oort':oort?'kuiper':arms?'orion':local?'local':virgo?'group':null;
@@ -18,7 +19,7 @@ try{
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
-  await p.addInitScript(fast=>{
+  await p.addInitScript(({fast,direct})=>{
     const request=window.requestAnimationFrame.bind(window),gl=WebGL2RenderingContext.prototype;
     let tick=-1,stamp=0,began=0,row;
     const frames=window.framesSeen=[],long=window.longFrames=[];
@@ -46,12 +47,16 @@ try{
     window.requestAnimationFrame=fn=>request(t=>{
       if(t!==tick){
         tick=t;
+        if(direct&&!window.capture&&document.querySelector('#loading.done'))window.capture=true;
         stamp=fast&&window.capture?stamp+115:t;
         if(window.capture){
           const start=performance.now();
           began||=start;
-          if(row)row.dt=+(start-row.start).toFixed(2);
-          frames.push(row={start,ms:Math.round(start-began),work:0,draws:0,instances:0,rocks:0,foreground:0,points:0,bytes:0,programs:0,images:[]});
+          if(row){
+            row.dt=+(start-row.start).toFixed(2);
+            row.raf=+(t-row.tick).toFixed(2);
+          }
+          frames.push(row={start,tick:t,ms:Math.round(start-began),work:0,draws:0,instances:0,rocks:0,foreground:0,points:0,bytes:0,programs:0,images:[]});
         }
       }
       if(!row)return fn(stamp);
@@ -61,38 +66,42 @@ try{
       row.level=+(parseFloat(rail.style.getPropertyValue('--step'))*(rail.childElementCount-1)/100).toFixed(4);
       row.w=document.querySelector('#sky').width;
     });
-  },fast);
-  await openViewer(p,{timeout:70000});
+  },{fast,direct});
+  // Direct playback includes the first frame on the real short link. No
+  // initial home page, waiting on a static disc or synthetic pause/resume.
+  await openViewer(p,{timeout:70000,search:direct?'?explore=orion':undefined});
   await p.waitForSelector('#loading.done',{state:'attached',timeout:60000});
   const renderer=await p.evaluate(()=>{
     const gl=document.querySelector('#sky').getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');
     return ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
   });
   console.log('Tour',renderer,width,height,fast?'fast sweep':'normal speed');
-  if(start){
+  if(direct){
+    await p.waitForSelector('#tripPlay[aria-label="暂停镜头"]');
+  }else if(start){
     await p.goto(new URL('?view='+start,p.url()).href);
     await p.waitForSelector('#loading.done',{state:'attached',timeout:60000});
     await p.waitForTimeout(750);
   }else{
     await p.keyboard.press('Digit3');await p.waitForTimeout(1700);
   }
-  await p.evaluate(()=>{window.capture=true});
+  if(!direct)await p.evaluate(()=>{window.capture=true});
   if(!start)await p.keyboard.press('z');
   await p.waitForSelector('#tripControls:not([hidden])');
-  await p.evaluate(({fast,local})=>{
+  if(!direct)await p.evaluate(({fast,local})=>{
     const play=document.querySelector('#tripPlay');
     if(!local)play.click();
     if(fast){document.querySelector('#tripPace').click();document.querySelector('#tripPace').click()}
     play.click();
   },{fast,local:!!start});
-  const end=arms?7:passage?5:oort?4:9;
+  const end=direct?6:arms?7:passage?5:oort?4:9;
   await p.waitForFunction(end=>window.framesSeen.at(-1)?.level>=end,end,{timeout:300000});
   // A missing atlas makes a deceptively fast sweep. Reject that run.
   const glError=await p.evaluate(()=>document.querySelector('#sky').getContext('webgl2').getError());
   assert.equal(glError,0,'WebGL error during playback');
   const {rows,long}=await p.evaluate(()=>({rows:framesSeen.filter(f=>f.dt!=null&&f.draws>0),long:longFrames}));
   await mkdir('test-output',{recursive:true});
-  await writeFile('test-output/tour-'+tag+'.json',JSON.stringify({width,height,fast,start,renderer,rows,long,errors}));
+  await writeFile('test-output/tour-'+tag+'.json',JSON.stringify({width,height,fast,start,direct,renderer,rows,long,errors}));
   const stat=(a,k,q)=>a.map(f=>f[k]).sort((a,b)=>a-b)[Math.floor((a.length-1)*q)];
   const elapsed=rows.reduce((t,f)=>t+f.dt,0);
   console.log('Rendered frames',rows.length,'mean fps',(1000*rows.length/elapsed).toFixed(2),
@@ -102,7 +111,7 @@ try{
     if(!a.length)continue;
     console.log('Leg',j,'n',a.length,'frame ms p50/95/max',...[.5,.95,1].map(q=>stat(a,'dt',q)),'JS p95/max',stat(a,'work',.95),stat(a,'work',1),'buffers',stat(a,'bytes',1),'instances',stat(a,'instances',1));
   }
-  console.log('Biggest gaps',rows.sort((a,b)=>b.dt-a.dt).slice(0,10).map(f=>
+  console.log('Biggest gaps',rows.slice().sort((a,b)=>b.dt-a.dt).slice(0,10).map(f=>
     [f.level,f.dt,f.work,f.programs,f.bytes,f.images.length]),'long tasks',long.slice(0,12));
   if(oort){
     const passage=rows.filter(f=>f.level>2.3&&f.level<2.9&&f.rocks);
@@ -114,8 +123,16 @@ try{
   if(arms||!start){
     const resolved=rows.filter(f=>f.level>5.1&&f.level<5.6);
     assert.ok(resolved.length&&resolved.every(f=>f.points>=245760),'Missing spiral stars');
+  }
+  if((arms&&!direct)||!start){
     const merged=rows.filter(f=>f.level>6.7&&f.level<7);
     assert.ok(merged.length&&merged.every(f=>f.points<96000&&f.instances<96000),'Still drawing individual stars over the distant disc');
+  }
+  if(arms||!start){
+    const leg=rows.filter(f=>f.level>=5&&f.level<6);
+    const changes=leg.filter((f,i)=>!i||leg[i-1].w!==f.w);
+    console.log('Orion to disc: frame gaps >22/33/50 ms',...[22,33,50].map(limit=>leg.filter(f=>f.dt>limit).length),
+      'rAF >25 ms',leg.filter(f=>f.raf>25).length,'buffer [ms,width]',changes.map(f=>[f.ms-leg[0].ms,f.w]));
   }
   if(local)assert.ok(rows.some(f=>f.points>=39600&&f.draws>=4),'Missing nearby galaxies');
   if(end===9)assert.ok(rows.some(f=>f.level>8.7&&f.instances>=17000),'Missing Virgo field');

@@ -12,7 +12,7 @@ import {oortCloud} from './oort-cloud.mjs';
 
 const {smoothstep,clamp}=T.MathUtils;
 const galacticInverse=galacticFrame.clone().invert();
-const labels=new Map([[0,'比邻星'],[3,'巴纳德星'],[8,'天狼星'],[20,'南河三'],[4,'沃尔夫 359'],
+const labels=new Map([[0,'三体系统'],[3,'巴纳德星'],[8,'天狼星'],[20,'南河三'],[4,'沃尔夫 359'],
   [5,'拉兰德 21185'],[12,'天苑四'],[67,'河鼓二'],[166,'织女星']]);
 const variable=value=>({value});
 const additive={transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false};
@@ -81,13 +81,18 @@ function points(group,kind,{pos,light},dpr,exposure=null){
   }
   // Reuse the GPU input positions for ray selection. No per-star DOM or
   // raycaster objects, and no additional copy of the catalogue.
+  draw.layer=layer;
   if(quads)draw.particles={pos,light,geo,layer};
   return draw;
 }
 function catalogue(data,group,dpr,names,exposure){
   const table=new DataView(data),count=data.byteLength/8;
-  const p=new Float32Array(count*3),c=new Float32Array(count*4);
-  for(let i=0,j=0,k=0;i<count;i++,j+=3,k+=4){
+  // HYG rows 0,1,2 are Proxima and Alpha Centauri B,A. The overview
+  // uses one destination at Proxima. Omit the pair from both the draw
+  // buffer and ray picking. Keep the original row IDs for every label.
+  const p=new Float32Array((count-2)*3),c=new Float32Array((count-2)*4);
+  for(let slot=0;slot<count-2;slot++){
+    const i=slot===0?0:slot+2,j=slot*3,k=slot*4;
     for(let l=0;l<3;l++)p[j+l]=table.getInt16(i*8+2*l,true)*3.26156/375;
     const mag=table.getUint8(8*i+6)/10-5;
     const bv=table.getUint8(8*i+7)/100-.4;
@@ -183,6 +188,9 @@ function companions(group,clouds,dpr){
     body.quaternion.copy(item.rotation);
     body.position.copy(item.pos);
     body.scale.setScalar(item.radius);
+    // Submit the four tiny bounding boxes together, even if clipped. This
+    // binds the shared volume pipeline before M31 enters the viewport.
+    body.frustumCulled=false;
     body.visible=false;
     body.renderOrder=-16.5;
     group.add(body);
@@ -200,9 +208,11 @@ function companions(group,clouds,dpr){
       m.body.add(points);
     }
   }
-  const eye=new T.Vector3();
-  function update(camera,origin,span,focal){
+  const eye=new T.Vector3(),frustum=new T.Frustum(),bound=new T.Sphere();
+  function update(camera,origin,span,focal,clip){
     const fade=smoothstep(span,6600,40100);
+    const wideGroup=smoothstep(span,225000,740000);
+    if(fade>0)frustum.setFromProjectionMatrix(clip);
     eye.copy(camera.position).sub(origin).applyQuaternion(galacticInverse).divideScalar(milkyUnit);
     for(const member of members){
       const {pos,radius,inverse,body,u}=member;
@@ -213,14 +223,17 @@ function companions(group,clouds,dpr){
       const range=eye.distanceTo(pos),px=radius*focal/Math.max(range,1);
       // Make small neighbours legible on the map. Their actual centres
       // stay fixed, and zooming in recovers the optical scale.
-      const lift=member.id==='m31'?.57:member.id==='m33'?1.12:.48;
+      const lift=member.id==='m31'?.57+1.12*wideGroup:member.id==='m33'?1.12+1.58*wideGroup:.48;
       const display=member.displayRadius=radius*(1+lift*(1-smoothstep(px,15,120)));
       body.scale.setScalar(display);
       u.pixels.value=display*focal/Math.max(range,1);
-      if(member.knots)member.knots.visible=u.pixels.value>65;
       member.alpha=u.weight.value=fade*(.035+.965*smoothstep(r,23500,54000))*
         (1-smoothstep(range,7000000,25000000));
       body.visible=member.alpha>.001;
+      // Pixel size alone also selects large companions *behind* the eye.
+      // Cull their 56k point sets in the same coordinate system as the disc.
+      if(member.knots)member.knots.visible=body.visible&&u.pixels.value>65&&
+        frustum.intersectsSphere(bound.set(pos,display*1.21));
       if(body.visible)u.viewer.value.subVectors(eye,pos).applyQuaternion(inverse).divideScalar(display);
     }
   }
@@ -229,6 +242,39 @@ function companions(group,clouds,dpr){
 
 export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockGeometry){
   const group=new T.Group(),ecliptic=new T.Group();
+  // On MSAA back buffers many drivers expand every point into multisampled
+  // geometry. The 245,760 Gaussian star profiles are already antialiased.
+  // Isolate just their additive pass and reuse the disc for compositing.
+  const armScene=new T.Scene(),armLight=variable(null),armSize=new T.Vector2();
+  armScene.matrixAutoUpdate=false;
+  let armTarget=null,starsBound=false;
+  function renderArms(renderer,camera){
+    armLight.value=null;
+    if(!ready||!group.visible)return;
+    const layer=arms.layer,live=disc.visible&&layer.visible;
+    // Upload the static buffers on an earlier frame of a continuous tour.
+    // One transparent point is enough to prime the actual GPU pipeline.
+    if(!live&&(starsBound||lastSpan>9500))return;
+    renderer.getDrawingBufferSize(armSize);
+    const w=live?armSize.x:1,h=live?armSize.y:1;
+    if(!armTarget)armTarget=new T.WebGLRenderTarget(w,h,{depthBuffer:false,samples:0});
+    else armTarget.setSize(w,h);
+    if(!live){
+      layer.visible=true;
+      layer.geometry.setDrawRange(0,1);
+    }
+    armScene.matrix.copy(group.matrix);
+    armScene.matrixWorldNeedsUpdate=true;
+    const previous=renderer.getRenderTarget();
+    renderer.setRenderTarget(armTarget);
+    try{renderer.render(armScene,camera)}
+    finally{
+      renderer.setRenderTarget(previous);
+      if(!live)layer.visible=false;
+    }
+    starsBound=true;
+    if(live)armLight.value=armTarget.texture;
+  }
   group.add(ecliptic);scene.add(group);
   group.scale.setScalar(milkyUnit);
   group.quaternion.copy(galacticFrame);
@@ -240,10 +286,10 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
   let lastSpan=0,lastWidth=0,lastHeight=0;
   const u={atlas:variable(null),clouds:variable(null),extent:variable(new T.Vector2()),shift:variable(new T.Vector2()),
     galacticView:variable(new T.Matrix3()),origin:variable(new T.Vector3()),opacity:variable(0),footprint:variable(1),
-    extentLy:variable(1),samples:variable(15),dpr};
+    extentLy:variable(1),samples:variable(15),dpr,armLight};
   let ice,near,passage,field,arms,galaxies,marker,disc;
   let neighbours,core,outerField,fieldMissing=false,surveyLoaded=false;
-  let ready=false,started=false,unavailable=false;
+  let ready=false,started=false,unavailable=false,iceWarmed=false;
   function prepare(){
     if(started)return;
     started=true;
@@ -283,7 +329,8 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       core.installStars(data.stars);
       if(!data.atlas)throw Error('Atlas unavailable');
       field=points(group,'TRACERS',data.tracers,dpr,exposure);
-      arms=points(group,'ARMS',data.arms,dpr,{screen});
+      arms=points(armScene,'ARMS',data.arms,dpr,{screen});
+      compile(armScene);
       neighbours.install(data.associations);
       compile(group);
       const {pixels,width,height}=data.atlas;
@@ -298,16 +345,15 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       await upload(noise,()=>true);
       u.atlas.value=atlas;u.clouds.value=noise;
       ready=true;redraw();
-      // On a direct Kuiper-belt start these three resident previews may
-      // not have been drawn yet. Warm them on separate upload turns.
-      const previews=[textures.mercury,textures.lunar_slope,textures.granules];
-      Promise.all(previews.map(map=>upload(map,()=>true)))
-        .catch(()=>console.warn('冰岩纹理将在靠近时上传'));
     }).catch(e=>{unavailable=true;console.warn('银河分布图暂时不可用',e);redraw()});
   }
   function update(pose,state,origin,moving,sunSize=0,dt=0){
     group.visible=!!pose;
-    if(!pose){lastSpan=0;core?.hide();return}
+    if(!pose){
+      lastSpan=0;core?.hide();
+      if(armTarget){armTarget.dispose();armTarget=null;armLight.value=null}
+      return;
+    }
     prepare();
     group.position.copy(origin);
     const {camera,f}=pose,span=pose.environmentSpan;
@@ -331,7 +377,9 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     ice?.update(pose,origin,local*(1-smoothstep(ly,4.5,15)),density);
     const crowd=smoothstep(ly,31,141);
     passage?.(camera,origin,local,density);
-    near?.(ly,local*smoothstep(ly,.28,3)*(1-smoothstep(ly,95,475))*(1-crowd*(1-.46*Math.sqrt(coverage))));
+    // Retain the HYG neighbourhood while the surrounding disc resolves.
+    // Let it merge before individual sources stack up on a single pixel.
+    near?.(ly,local*smoothstep(ly,.28,3)*(1-smoothstep(ly,425,1670))*(1-crowd*(1-.48*Math.sqrt(coverage))));
     // Fade the locator's glow with its label before the neighbouring galaxies.
     const strength=state.names?1:1-smoothstep(ly,2,60);
     const visible=state.uniformTrip?smoothstep(span,.2,.9):smoothstep(pose.level,.48,.72);
@@ -340,7 +388,15 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       T.MathUtils.lerp(64-41*smoothstep(Math.log10(span),1,10),46,fromProxima));
     galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-.65*smoothstep(pose.mapLevel,7.35,8.65)),density);
     if(!ready)return;
-    neighbours.update(camera,origin,ly,f);
+    if(!iceWarmed&&ly<15){
+      // Only near the solar system. Avoid uploading ice-rock textures on
+      // the first two frames of a direct start in the Orion arm.
+      iceWarmed=true;
+      const previews=[textures.mercury,textures.lunar_slope,textures.granules];
+      Promise.all(previews.map(map=>upload(map,()=>true)))
+        .catch(()=>console.warn('冰岩纹理将在靠近时上传'));
+    }
+    neighbours.update(camera,origin,ly,f,lastClip);
     outerField?.update(pose);
     // Resolve the overexposed centre into individual stars before it
     // fills the field. Environment span here remains heliocentric.
@@ -458,7 +514,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     return null;
   }
   const zero=new T.Vector3();
-  return {prepare,update,names,project,pick,iceSample:()=>ice?.sample(),get companions(){return neighbours.members},
+  return {prepare,update,renderArms,names,project,pick,iceSample:()=>ice?.sample(),get companions(){return neighbours.members},
     get landmarks(){return outerField?.mesh.visible?outerField.names:[]},
     get fieldReady(){return surveyLoaded&&(!!outerField||fieldMissing)},get fieldMissing(){return fieldMissing},
     get ready(){return ready},get unavailable(){return unavailable}};

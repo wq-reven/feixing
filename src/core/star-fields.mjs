@@ -84,7 +84,7 @@ function passage(){
 }
 // Statistical tracers between the edge of HYG and the whole disc. Sample
 // the colour and brightness of the same arms as the diffuse stellar light.
-function associations(pixels,R0){
+export function associations(pixels,R0){
   // Group some of the original tracer budget into loose associations.
   // Choose blue, luminous ridges of the reconstruction at each radius.
   // Use an independent stream so the stellar passage near the Sun stays
@@ -108,7 +108,18 @@ function associations(pixels,R0){
     let x=radius*Math.cos(theta),z=radius*Math.sin(theta)+(near?R0:0);
     const power=r()**5;
     const height=near?Math.min(radius*.68,470):(.2+.8*r())*1340;
-    let y=(r()+r()+r()-1.5)*height;
+    const u=r();
+    let y=(u+r()+r()-1.5)*height;
+    if(near&&radius<920){
+      // In the catalogue overlap, sample a 3D radius, not the distance
+      // from the Galactic pole axis. A cylindrical exclusion is visible
+      // as a circular hole when looking down onto the solar neighbourhood.
+      const spherical=1-smoothstep(radius,280,920);
+      const h=2*u-1;
+      const planar=radius*Math.sqrt(1-h*h*spherical);
+      x=planar*Math.cos(theta);z=planar*Math.sin(theta)+R0;
+      y+=(radius*h-y)*spherical;
+    }
     const knot=!near&&random()<.34?groups[Math.floor(random()*groups.length)]:null;
     if(knot){
       const a=random()*TAU,offset=knot.size*random()**.75;

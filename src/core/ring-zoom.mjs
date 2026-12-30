@@ -127,5 +127,6 @@ export function ringZoom(body){
   }
   return {wheel,apply,drag,reset,restore,depthAt,
     snapshot:()=>view&&{...view,start:start.toArray(),pivot:pivot.toArray()},
-    get active(){return !!view},get moving(){return !!view&&goal!==view.level}};
+    get active(){return !!view},get remaining(){return view?goal:0},
+    get moving(){return !!view&&goal!==view.level}};
 }

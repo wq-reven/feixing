@@ -78,7 +78,8 @@ try{
     assert.ok(distance(a,zoomed.target)<10,'Mouse anchor moved');
     assert.ok(a.basis.every((v,i)=>Math.abs(v-zoomed.target.basis[i])<.0001),'Wheel turned the camera');
     await shot('wheel');
-    for(let i=0;i<10;i++)await p.mouse.wheel(0,310);
+    // Exactly undo the nine ticks. An extra tick now continues outwards.
+    for(let i=0;i<9;i++)await p.mouse.wheel(0,310);
     await wait(1480);
     const back=await sample();
     assert.equal(await focus(),'木星');

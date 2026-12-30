@@ -21,9 +21,9 @@ const broadside=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBas
 // Local Group view axes. Pass M81/M82, M101, M51, NGC 4565, then the Virgo
 // subgroups. The galaxies never move to fit the camera.
 const crossing=new T.CatmullRomCurve3([
-  [-1.24,0,3.1],[-1.65,-.45,6.1],[-4.81,-3.09,10.46],[-4.26,.65,16.1],
-  [-2.65,3.61,22.2],[.58,2.95,27.22],[7.24,1.24,31.8],[14.83,-2.06,35.8],
-  [21.9,-3.28,38.59],[28.25,-3.9,41.14],[31.8,-5.19,44.36],[35.27,-6.13,48.55],
+  [-1.24,0,3.1],[-1.65,-.45,6.1],[-4.86,-3.19,10.53],[-4.26,-.24,16.1],
+  [-2.63,3.80,22.2],[.51,3.01,27.28],[5.96,2.47,32.22],[14.99,-2.04,35.74],
+  [21.36,-2.52,39.38],[28.22,-3.71,41.16],[31.8,-5.19,44.36],[35.27,-6.13,48.55],
   [38.45,-5.92,51.85],[41.58,-5.53,55.4],[44.41,-5.25,58.53],[47,-5,61.2]
 ].map(([x,y,z])=>right.clone().multiplyScalar(x).addScaledVector(up,y).addScaledVector(back,z).multiplyScalar(1e6)));
 const axisZ=new T.Vector3(0,0,1);
@@ -430,31 +430,35 @@ export function cosmicZoom(){
     const open=smoothstep(crossingTime,0,.17)*(1-smoothstep(crossingTime,.74,.99));
     const lens=lerp(lerp(mapLens,Math.max(.62*w,.72*h),open),Math.max(w*.71,h*.81),passage);
     const invF=lerp(size/lerp(Math.min(w/226,h*1.16)*380,lens,local),v.invF,entry);
-    let f=size/Math.max(.0002,invF),dist=span*AU*f/size;
+    // Keep the eye just inside Proxima's distance at the Oort waypoint
+    // on wide and portrait screens, then recover the original lens.
+    const firstPass=smoothstep(n,2.34,3)*(1-smoothstep(n,3.14,3.82));
+    let f=lerp(size/Math.max(.0002,invF),size*1.015,firstPass),dist=span*AU*f/size;
 
-    // Bend the observer's path around fixed HYG stars, starting just off
-    // Sirius. Key the arc to true Sun-eye range, so an offset pass works
-    // with both wide and portrait lenses, in either direction and on pause.
+    // Pass the single Proxima destination before swinging towards Sirius.
+    // The turn rejoins the original deep stellar track.
     const logRange=Math.log(dist/(AU*LY));
-    const bend=smoothstep(logRange,Math.log(7),Math.log(78));
+    const bend=smoothstep(n,3.045,4.23);
     const climb=smoothstep(logRange,Math.log(11),Math.log(69));
     const join=smoothstep(n,4.16,4.76);
     // Stay among the stars far enough to see the arm from within. Lift
     // above the disc only on the last part of the approach to its overview.
+    const centauri=1-smoothstep(n,3.02,4.07);
     const cruise=-.132+.25*climb-.081*smoothstep(n,4.05,4.49);
     const height=lerp(cruise,lerp(.045,portrait?.8:.665,above)+.11*Math.sin(above*Math.PI),smoothstep(n,4.66,5))
       +neighbours*(portrait?-.135-shortPhone*.04:.145);
-    let pitch=clamp(height+v.tilt,-1.57,1.57);
-    const yaw=lerp(.935-1.25*bend,lerp(-.21,portrait?2.21:1.706,sweep),join)+neighbours*(portrait?-.01:.394);
+    const passLift=.057*smoothstep(n,3.025,3.12)*(1-smoothstep(n,3.19,3.40));
+    let pitch=clamp(lerp(height,-.024,centauri)+passLift+v.tilt,-1.57,1.57);
+    const yaw=lerp(lerp(2.344,-.315,bend),lerp(-.21,portrait?2.21:1.706,sweep),join)+neighbours*(portrait?-.01:.394);
     const twist=lerp(0,portrait?.15:-.22,overview)+neighbours*(portrait?-.10:-1.14);
     // The same Galactic north and l=90° vector as the sky and the orbit
     // trails. Rotate out of the ecliptic before revealing the disc.
-    const align=smoothstep(n,1.64,3.09);
+    const align=smoothstep(n,1.64,2.98);
     rotation.setFromEuler(angles.set(-pitch,yaw+(align===1?v.turn:0),twist)).premultiply(galacticFrame);
     if(group>0){
       const t=crossingTime;
       const bearing=.89*smoothstep(t,.10,.59)-.18*smoothstep(t,.61,.96);
-      const elevation=.21*smoothstep(t,.025,.22)-.35*smoothstep(t,.20,.54)+.10*smoothstep(t,.68,.98);
+      const elevation=.255*smoothstep(t,.015,.165)-.395*smoothstep(t,.165,.46)+.10*smoothstep(t,.68,.98);
       base.copy(broadside).multiply(extra.setFromEuler(angles.set(-elevation,bearing,portrait?1.49:.15)));
       base.multiply(extra.setFromEuler(angles.set(-v.tilt,v.turn,0))).premultiply(galacticFrame);
       rotation.slerp(base,group*group);
@@ -525,7 +529,10 @@ export function cosmicZoom(){
     const icy=s?.ice&&dist<here*AU*.8;
     lastPose={camera,f,level:n,span,environmentSpan,x,y,dist,mapDist:dist,lens:1,target,isolation,solarCloseup:v.source===0?isolation:0,pitch,
       mapLevel,galaxyTarget:weight>.5?s?.galaxy:null,
-      sunMarkerWeight:1-smoothstep(mapLevel,localStart-.2,localStart),
+      // A map locator and its label fade together beyond the nearby stars.
+      // The ruler can temporarily recover the Sun as a distance reference.
+      sunMarkerWeight:(v.measuring?1:1-smoothstep(environmentSpan/LY,36,128))*
+        (1-smoothstep(mapLevel,localStart-.2,localStart)),
       galaxyLabelWeight:smoothstep(mapLevel,localStart,localStart+.15),
       iceDetail:!!icy&&dist<18*s.ice*f/size,iceIndex:s?.ice?s.iceIndex:undefined,
       planetTransition:isolation>0,skyFocal:skyLens,skyWeight:1-smoothstep(Math.log(environmentSpan/LY),Math.log(1.8),Math.log(620)),

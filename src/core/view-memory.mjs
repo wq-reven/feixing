@@ -52,7 +52,7 @@ export function validView(v){
   if(s.focus>MOON&&(!['sun','parent','far','backlit'].includes(s.moonView)||s.satelliteView))return false;
   if(v.approach){
     const a=v.approach,b=a.prior;
-    if(s.focus<=MOON||!b||![a.start,a.f,a.x,a.y,a.sx,a.sy,b.yaw,b.pitch,b.manualRoll,b.zoom,b.shiftX,b.shiftY,b.standOff].every(finite)||
+    if(s.focus<MOON||!b||![a.start,a.f,a.x,a.y,a.sx,a.sy,b.yaw,b.pitch,b.manualRoll,b.zoom,b.shiftX,b.shiftY,b.standOff].every(finite)||
        a.start<=1||a.f<=0||b.zoom<=0||![b.satelliteView,b.localOrbits,b.manualAim].every(x=>typeof x==='boolean'))return false;
   }
   return n===null||(s.focus===-1&&typeof n?.free==='boolean'&&vector(n.target,3)&&

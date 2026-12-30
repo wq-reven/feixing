@@ -50,7 +50,6 @@ void main(){
     glare=(1.-smoothstep(.045,.75,relative))*(.39+.61*power)/(1.+range*.105);
     glare+=passing*(.24+.47*power*power);
     flux*=1.+passing*(1.31+1.55*power);
-    // The two Alpha Centauri records sit almost on the same sight line.
     // Adapt the exposure to the target as it starts resolving.
     if(gl_InstanceID!=0&&inbound>0.){
       float focus=smoothstep(.055,.33,inbound);

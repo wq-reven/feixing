@@ -43,7 +43,9 @@ export function makeMoons(system,planets,textures,resolution,visit){
   solarBearing.id='solarBearing';
   solarBearing.hidden=true;
   solarBearing.innerHTML='<i></i><span>太阳方向</span>';
-  root.append(parentLabel,solarBearing);
+  const locator=document.createElement('i');
+  locator.hidden=true;locator.className='sat-locator';
+  root.append(parentLabel,solarBearing,locator);
   const moons=satellites.map((data,index)=>{
     const u=uniforms({surfaceMap:data.en==='Moon'?textures.lunar:textures.granules,
       relief:textures.lunar_slope,grain:textures.granules,kind:types[data.en]||0,
@@ -57,7 +59,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
       textures.link({cells:u.cells});
     }
     if(data.parent===6)u.parentRings={value:textures.saturn_ring_alpha};
-    if(lunar)Object.assign(u,uniforms({surfaceEnabled:false,surfaceTable:null,surfaceLayers:null,
+    if(lunar)Object.assign(u,uniforms({craters:null,surfaceEnabled:false,surfaceTable:null,surfaceLayers:null,
       onlineEnabled:false,onlineTable:null}));
     const mesh=new T.Mesh(shape(data.en),new T.ShaderMaterial({uniforms:u,vertexShader:lunarVS,fragmentShader:lunarFS,
       defines:lunar?{LUNAR_GLOBE:1}:data.parent===6?{SATURN_MOON:1}:{}}));
@@ -89,10 +91,8 @@ export function makeMoons(system,planets,textures,resolution,visit){
         if(camera.isOrthographicCamera)u.eye.value.set(0,0,1).applyQuaternion(camera.quaternion).applyQuaternion(inv).multiplyScalar(1e5);
         else u.eye.value.copy(camera.position).sub(system.position).sub(this.pos).applyQuaternion(inv).multiplyScalar(1/this.rad);
         u.pixels.value=this.px;
-        if(!lunar){
-          if(this.px>20&&!u.craters.value)u.craters.value=craterSlopes();
-          satelliteEffects(this,dpr);
-        }
+        if(this.px>(lunar?900:20)&&!u.craters.value)u.craters.value=craterSlopes();
+        if(!lunar)satelliteEffects(this,dpr);
       }
     };
   });
@@ -160,7 +160,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
     // A close-up uses physical moon/primary proportions, even if it was
     // entered from the map where satellites are enlarged and pulled in.
     const blend=state.physical||state.accurate||state.uniformTrip?1:
-      moons[state.focus-MOON]?.parent===m.parent&&state.focus>MOON?state.moonBlend:0;
+      moons[state.focus-MOON]?.parent===m.parent?state.moonBlend:0;
     m.axis=primary.rad*T.MathUtils.lerp(dimensions.axis*physicalAxis/m.axisKm,physicalAxis/primary.equator,blend);
     m.rad=primary.rad*T.MathUtils.lerp(dimensions.radius,m.km/primary.equator,blend);
     radial.fromArray(pointAt(orbit,1));
@@ -198,13 +198,18 @@ export function makeMoons(system,planets,textures,resolution,visit){
     locate(m,planets[m.parent],state);
     orient(m,planets[m.parent]);
   }
-  function pick(parent,x,y,touch=false){
+  function pick(parent,x,y,touch=false,node=null){
     let hit=null,best=Infinity;
+    const label=node?.closest('button[data-moon]');
     for(const m of moons){
-      if(m.parent!==parent||!m.group.visible||m.depth<=m.rad)continue;
+      if((parent!=null?m.parent!==parent:m.px<1)||m.depth<=m.rad)continue;
+      // In the true-distance view a visible marker may represent a body
+      // smaller than the mesh culling threshold. Its label is still live.
+      if(label===m.label&&m.showLabel)return m;
+      if(!m.group.visible&&!m.showLabel)continue;
       const d=Math.hypot(m.screen.x-x,m.screen.y-y);
       if(d>Math.max(m.px,touch?14:6))continue;
-      const p=planets[parent];
+      const p=planets[m.parent];
       if(m.depth>p.depth&&Math.hypot(x-p.screen.x,y-p.screen.y)<p.px*(p.flat||1))continue;
       const score=d/Math.max(m.px,1);
       if(score<best){hit=m;best=score}
@@ -214,7 +219,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
   function update(state,pose,camera,project){
     const current=state.focus;
     const active=pose.isolation>.73;
-    const selected=active&&current>=3&&current<planets.length;
+    const selected=(active||pose.exitZoom&&!pose.planetTransition)&&current>=3&&current<planets.length;
     const subject=moons[current-MOON];
     for(const b of planets){
       b.u.eclipseCount.value=0;
@@ -227,8 +232,9 @@ export function makeMoons(system,planets,textures,resolution,visit){
       m.showLine=m.showLabel=false;
       // Approaching a planet in the full scene must not require a UI selection.
       const casting=current<0&&primary.group.visible&&primary.depth>0&&primary.px>24;
-      const nearby=casting&&primary.px>45;
-      if(!state.physical&&!close&&!casting&&(active||m.parent!==3)){
+      // A moon can still fill the viewport after the primary has left it.
+      const nearby=current<0&&primary.px>30&&!state.cosmic;
+      if(!state.physical&&!close&&!casting&&!nearby&&(active||m.parent!==3)){
         m.track.mesh.visible=m.group.visible=false;continue;
       }
       if(!state.physical&&!inspecting)locate(m,primary,state);
@@ -283,6 +289,14 @@ export function makeMoons(system,planets,textures,resolution,visit){
   }
   function layout(state,pose,camera,moving){
     const current=state.focus;
+    const target=moons[current-MOON];
+    const mark=target&&state.names&&target.onScreen&&target.px<2;
+    if(mark){
+      locator.style.transform='translate3d('+target.screen.x+'px,'+target.screen.y+'px,0) translate(-50%,-50%)';
+      locator.style.opacity=1-T.MathUtils.smoothstep(target.px,1,2);
+      locator.style.color=target.tint;
+    }
+    locator.hidden=!mark;
     let showParent=false;
     const labelSystem=current>=3&&current<planets.length&&state.names&&pose.isolation>.94;
     if(!labelSystem||current!==3||!state.satelliteView)solarBearing.hidden=true;

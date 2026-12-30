@@ -3,6 +3,7 @@ import {chromium} from 'playwright-core';
 import {Group,PerspectiveCamera,SphereGeometry,Vector2,Vector3} from 'three';
 import {openViewer} from './viewer.mjs';
 import {cosmicZoom,LY,validCosmic} from '../src/core/cosmic-zoom.mjs';
+import {AU} from '../src/astronomy/orbits.mjs';
 import {buildFields} from '../src/core/star-fields.mjs';
 import {oortCloud} from '../src/core/oort-cloud.mjs';
 
@@ -33,11 +34,17 @@ const frame=()=>{
 trip.seek(3,true);
 frame();
 assert.equal(group.children.filter(a=>a.visible).length,1,'Only the distant cloud is needed here');
-trip.seek(2.417,true);
+// The outbound track towards Centauri passes sample 4048. Project the
+// rock itself rather than reusing a pixel from the old Sirius approach.
+trip.seek(2.567,true);
 const initial=frame();
 const q=initial.camera.quaternion.clone();
-const hit=cloud.pick(749,171);
+const rock=4048;
+const ndc=new Vector3().fromArray(ice.pos,rock*3).multiplyScalar(AU*LY).project(initial.camera);
+const x=Math.round(width*(1+ndc.x)*.5),y=Math.round(height*(1-ndc.y)*.5);
+const hit=cloud.pick(x,y);
 assert.ok(hit?.ice>0,'Missed a resolved rock on the way out');
+assert.equal(hit.iceIndex,rock);
 const depth=hit.point.clone().applyMatrix4(initial.camera.matrixWorldInverse).z;
 const step=()=>{
   for(let i=0;i<360&&trip.moving;i++){
@@ -49,12 +56,12 @@ const step=()=>{
   assert.ok(!trip.moving);
   return frame();
 };
-trip.wheel(.066,false,749/width,171/height,hit);
+trip.wheel(.066,false,x/width,y/height,hit);
 const near=step();
 assert.ok(near.iceDetail);
 assert.ok(Math.abs(near.dist+depth*.066)<.001);
 assert.ok(near.sunCovered,'An opaque rock should cover the Sun here');
-trip.wheel(1/.066,false,749/width,171/height,cloud.pick(749,171));
+trip.wheel(1/.066,false,x/width,y/height,cloud.pick(x,y));
 const back=step();
 assert.ok(Math.abs(back.dist+depth)<.01);
 assert.ok(!back.sunCovered);

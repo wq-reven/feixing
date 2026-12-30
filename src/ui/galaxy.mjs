@@ -102,7 +102,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const {mapLevel:level,camera}=pose;
     const span=pose.span*(zoom.current.free?.ratio??1);
     const nearCore=pose.coreDistance<3200||zoom.current.free?.core&&pose.coreDistance<38000,close=pose.coreRadii<3200;
-    const stage=nearCore?6:pose.stage;
+    const stage=nearCore?6:pose.stage===3&&!zoom.current.free&&level>3.02?4:pose.stage;
     const target=pose.galaxyTarget&&[...model.companions,...model.landmarks].find(item=>item.id===pose.galaxyTarget);
     const detail=target&&span/LY<target.radius*8?target:null;
     const passage=stage===4&&pose.environmentSpan>260*LY;
@@ -209,8 +209,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
           if(id==='star0'||id==='core'){
             const button=document.createElement('button');
             button.className='caption';
-            button.setAttribute('aria-label',id==='core'?'银心 · 靠近黑洞':'比邻星 · 进入三体模拟');
-            button.title=id==='core'?'靠近人马座 A*':'进入比邻星三体模拟';
+            button.setAttribute('aria-label',id==='core'?'银心 · 靠近黑洞':'三体系统 · 进入模拟');
+            button.title=id==='core'?'靠近人马座 A*':'靠近三体系统，查看三颗恒星';
             button.innerHTML='<span></span><small></small>';
             button.onclick=id==='core'?visitCore:visitProxima;
             pin.lastElementChild.replaceWith(button);
@@ -264,12 +264,21 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     // Name a small selection, leaving the other members unobstructed. The
     // ruler shows heliocentric distances even as the eye crosses the cluster.
     if(level>7){
+      // Reserve the bright centres before placing any captions. A more
+      // distant neighbour's label can otherwise cross a passing nucleus.
+      if(level>8)for(const item of model.landmarks){
+        if(item.local||item.alpha<.2||item.size<14)continue;
+        const p=project(item.pos.x,item.pos.y,item.pos.z);
+        if(!p)continue;
+        const r=Math.min(w*.38,h*.38,item.size*.63);
+        occupied.push([p[0]-r,p[0]+r,p[1]-r,p[1]+r]);
+      }
       let count=0;
       for(const item of model.landmarks){
         const {id,name,alpha,local:small,pos,size,distance:range}=item;
-        const region=range>42000000?smoothstep(level,8.54,8.76):1-smoothstep(level,8.6,8.78);
+        const region=range>42000000?smoothstep(level,8.54,8.64):1-smoothstep(level,8.57,8.73);
         const opacity=alpha*(small?smoothstep(level,7.18,7.56)*home:smoothstep(level,8.01,8.13)*region)*
-          (small?1:tiny?smoothstep(size,1.3,4.1):smoothstep(size,3,10))*(1-smoothstep(size,110,300));
+          (small?1:tiny?smoothstep(size,3,10):smoothstep(size,10,23))*(1-smoothstep(size,180,385));
         if(opacity<.06)continue;
         const pt=project(pos.x,pos.y,pos.z);
         if(!pt)continue;
@@ -282,6 +291,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       }
     }
     const nearby=smoothstep(distance,4.8,14)*(1-smoothstep(distance,42,183));
+    const triple=smoothstep(distance,3.98,4.45)*(1-smoothstep(distance,6.55,9.6));
     for(const {id,name,distance:range,pos} of milestones){
       const ratio=distance/range;
       const opacity=smoothstep(ratio,.55,1.6)*(1-smoothstep(ratio,4.8,8.6));
@@ -289,7 +299,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       label(id,project(pos.x,pos.y,pos.z),name,'约 '+Math.round(range).toLocaleString('en-US')+' 光年',
         opacity,'milestone',pos.x<0?-1:1);
     }
-    if(nearby>0&&sunPoint)for(const [i,name] of model.names){
+    if((nearby>0||triple>0)&&sunPoint)for(const [i,name] of model.names){
+      if(i!==0&&!nearby)continue;
       const {x,y,z}=name.pos;
       const pt=project(x,y,z);
       if(!pt)continue;
@@ -297,10 +308,11 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       // The optional distance is always relative to the Sun.
       const range=name.pos.length(),depth=pt[2]/sunPoint[2];
       const pass=smoothstep(pt[2]/range,tiny?.34:.18,tiny?.62:.42)*(1-smoothstep(depth,.55,.77));
-      const alpha=Math.max(.9*pass,nearby*smoothstep(distance,range*.7,range*1.8));
+      const alpha=Math.max(i===0?triple:0,.9*pass,nearby*smoothstep(distance,range*.7,range*1.8));
       const clearance=(tiny?12:18)*(1-smoothstep(depth,.23,.68));
       if(i===0&&alpha>.2)proximaPoint=pt;
-      label('star'+i,pt,name.name,ly(range),alpha,'neighbour',x<0?-1:1,clearance);
+      const distanceLabel=i===0?'比邻星 '+ly(range):ly(range);
+      label('star'+i,pt,name.name,distanceLabel,alpha,'neighbour',x<0||i===0&&triple>0?-1:1,clearance);
     }
     const angle=smoothstep(Math.abs(pose.pitch),.14,.38)*(1-local);
     const arm=smoothstep(distance,9200,20100)*.96*angle;

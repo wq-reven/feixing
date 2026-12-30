@@ -24,6 +24,7 @@ ${ringProfile}
 ${eclipseGLSL}
 uniform int kind;
 #ifdef LUNAR_GLOBE
+uniform sampler2D craters;
 ${surfaceImagery}
 #else
 ${satelliteSurface}
@@ -36,8 +37,8 @@ void main(){
   vec3 map=texture2D(surfaceMap,st,-.52).rgb;
   float reliefScale=1.;
   #ifdef LUNAR_GLOBE
+    vec2 uv=pixels>1200.?groundUV(st):st;
     if(surfaceEnabled){
-      vec2 uv=pixels>1200.?groundUV(st):st;
       map=terrain(map,uv);
       // WAC morphology already records crater shadows. Retain the actual
       // solar phase, but minimise double shading by the coarser slope map.
@@ -49,7 +50,21 @@ void main(){
   vec3 ground;
   #ifdef LUNAR_GLOBE
     // LRO albedo and topographic slope of the terrestrial Moon.
-    vec2 gradient=(texture2D(relief,st,-.31).rg-.5)*1.95;
+    vec2 gradient=(texture2D(relief,uv,-.31).rg-.5)*1.95;
+    // The offline slope map spans several screen pixels under a long
+    // lens. Keep its broad relief and add fine, surface-locked slopes.
+    // Actual high-resolution WAC imagery replaces the illustrative layer.
+    float detail=smoothstep(1650.,6800.,pixels)*(1.-lunarPhoto);
+    if(detail>.001){
+      vec2 soil=texture2D(grain,uv*vec2(51.,26.)).rg-.5;
+      vec2 cr=texture2D(craters,uv*vec2(203.,101.)+soil*.018).rg-.502;
+      vec2 smallCr=texture2D(craters,uv*vec2(397.,198.)+soil*.073).rg-.502;
+      vec2 dust=texture2D(grain,uv*vec2(217.,109.)).rg-.5;
+      gradient*=1.-.42*detail;
+      float coverage=.26+.74*smoothstep(-.23,.16,soil.x+soil.y);
+      gradient+=detail*(coverage*(.135*cr+.082*smallCr)+.083*soil+.068*dust);
+      map*=1.+detail*(.13*dust.r+.082*soil.g);
+    }
     N=normalize(N+(T*gradient.x+B*gradient.y)*smoothstep(5.,32.,pixels)*reliefScale);
     ground=max(vec3(.07),map*vec3(1.15,1.16,1.18)-.105);
   #else
