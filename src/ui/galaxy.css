@@ -6,10 +6,25 @@ body.cosmic #loading{background:#04070efc}
 #tripTitle{position:absolute;left:50%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
 #tripTitle strong{font-size:21px;letter-spacing:.17em;font-weight:500}
 #tripTitle small{font-size:12px;letter-spacing:.06em;color:#c4d2e5}
-#tripControls{padding:6px 8px;gap:6px;background:linear-gradient(120deg,#101724df,#080f19da);width:min(445px,calc(100vw - 422px))}
+/* The transport and the clock share one stable left edge. Keep the live
+   time controls separate: their pause button stops celestial motion. */
+footer{justify-content:flex-start;gap:clamp(10px,1.35vw,25px)}
+footer .view{margin-left:auto;flex-shrink:0}
+#calendar{margin-right:clamp(0px,.7vw,16px)}
+#tripControls{position:relative;left:auto;transform:none;bottom:auto;flex:0 1 clamp(348px,29vw,480px);padding:6px 8px;gap:5px;background:linear-gradient(120deg,#101724df,#080f19da)}
+#timeControls{position:relative;left:auto;transform:none;bottom:auto;flex-shrink:0;padding:6px 10px;gap:3px}
+#timeControls #toggle{width:39px;height:39px}
+#timeControls .separator{margin:0 4px}
 #tripControls .icon{width:38px;height:38px}
 #tripControls .icon svg{width:18px;height:18px}
 #tripPlay{color:#161411;background:var(--amber)}
+.cosmic #tripPlay span{display:none}
+body:not(.cosmic) #tripPlay{border-radius:24px;width:auto;padding:0 12px;gap:5px;font-size:13px;font-weight:600}
+body:not(.cosmic) #tripPlay svg{width:15px;height:15px}
+body:not(.cosmic) #tripControls{border-color:#edc78a47}
+body:not(.cosmic) #toggle{color:#f4f7ff;background:#d7e4ff18;box-shadow:inset 0 0 0 1px #d7e4ff24}
+body:not(.cosmic) #toggle:hover{background:#d7e4ff30}
+#tripPlay:hover{background:#ffe2ae}
 #tripExit{color:#c5cfdf}
 #tripPace{font-size:13px;font-variant-numeric:tabular-nums;color:#ffdfa8;width:36px;border-radius:18px}
 #tripPace:hover{background:#fff1}
@@ -18,7 +33,7 @@ body.cosmic #loading{background:#04070efc}
 #tripStops button{position:relative;height:39px;width:calc(100% / var(--stops));border-radius:50%}
 #tripStops button:before{content:"";display:block;width:5px;height:5px;box-shadow:0 0 0 2px #101726;background:#90a0b7;border-radius:50%}
 #tripStops button[aria-current=true]:before{background:var(--amber);box-shadow:0 0 0 4px #151b23,0 0 0 5px #f6d3989c,0 0 16px #fac076}
-#tripStops button span{display:none;position:absolute;bottom:calc(100% + 13px);padding:7px 12px;background:#060b14dc;border:1px solid var(--line);border-radius:16px;font-size:12px;color:#ffdea8}
+#tripStops button span{display:none;position:absolute;bottom:calc(100% + 13px);padding:7px 12px;background:#060b14ee;border:1px solid var(--line);border-radius:16px;font-size:12px;color:#ffdea8;white-space:nowrap}
 #tripStops button:focus-visible span{display:block}
 @media(hover:hover){#tripStops button:hover span{display:block}#tripStops button:hover:before{background:#ffe7b9}}
 #galaxyPins{pointer-events:none;position:fixed;inset:0;color:#deebf9;font-size:13px;letter-spacing:.08em;text-shadow:0 0 3px #000,0 0 6px #000,0 2px 8px #000}
@@ -38,6 +53,8 @@ body.cosmic #loading{background:#04070efc}
 #galaxyPins .milestone{color:#deedff}
 #galaxyPins .milestone:before{content:"";position:absolute;top:-3px;left:-3px;width:5px;height:5px;border:1px solid #d5eaff;border-radius:50%;background:#a4d9ff;box-shadow:0 0 8px 2px #5ca6ffb0,0 0 18px 6px #4989ff40}
 #galaxyPins [data-pin=onc]:before{background:#ffbed2;box-shadow:0 0 10px 3px #ff779a9c}
+#galaxyPins :is([data-pin=greatAttractor],[data-pin=laniakea]){color:#ffe0a2}
+#galaxyPins :is([data-pin=greatAttractor],[data-pin=laniakea]):before{background:#ffd889;border-color:#ffdd94;box-shadow:0 0 10px 3px #ffab50a6}
 #galaxyPins .tripScale b{display:block;font-size:12px;color:#e6eefb;font-weight:400;margin-bottom:7px}
 #galaxyPins .tripScale{position:absolute;bottom:calc(var(--bottom) + 92px);left:calc(var(--gutter) + env(safe-area-inset-left));color:#c9d3e3;font-size:11px;letter-spacing:.07em}
 .tripScale i{display:block;height:5px;border:solid #c9d3e3ab;border-width:0 1px 1px;margin-top:4px}
@@ -61,7 +78,6 @@ body.cosmic #loading{background:#04070efc}
   #galaxyPins .tripScale{bottom:calc(var(--bottom) + 126px)}
 }
 @media(max-width:910px){
-  #tripControls{width:calc(100vw - 383px)}
   #tripTitle small{font-size:11px}
 }
 @media(max-width:780px),(max-height:500px){
@@ -77,7 +93,7 @@ body.cosmic #loading{background:#04070efc}
   #galaxyPins small{font-size:10px}
 }
 @media(max-width:700px) and (min-height:501px){
-  #tripControls{width:min(390px,100%);padding:6px}
+  #timeControls,.cosmic #tripControls{position:absolute;bottom:-74px;left:50%;transform:translateX(-50%);width:min(390px,100%);padding:6px}
   #tripTitle{top:56px;left:50%;transform:translateX(-50%);text-align:center;gap:5px}
   #tripTitle small{font-size:11px}
   .cosmic header{justify-content:center}
@@ -85,7 +101,9 @@ body.cosmic #loading{background:#04070efc}
   #galaxyPins .tripScale{bottom:calc(var(--bottom) + 143px)}
 }
 @media(max-height:500px){
-  #tripControls{width:clamp(224px,calc(100vw - 325px),375px)}
+  #timeControls{padding:3px 4px;gap:0}
+  #timeControls #toggle{width:32px;height:32px}
+  #tripControls{flex-basis:360px}
   #tripControls .icon{width:31px;height:31px}
   #tripStops button{height:32px}
   #galaxyPins .tripScale{bottom:calc(var(--bottom) + 53px)}
@@ -93,7 +111,34 @@ body.cosmic #loading{background:#04070efc}
 @media(max-height:500px) and (max-width:600px){
   .cosmic #calendar,#tripTitle small{display:none}
   .cosmic .view{margin-left:auto}
-  #tripControls{width:min(68vw,305px);left:0;transform:none}
+  #tripControls{max-width:min(68vw,305px)}
+}
+@media(max-width:1160px){
+  footer{gap:10px}
+  #calendar{margin-right:0}
+  body:not(.cosmic) #tripControls{flex-basis:340px;gap:3px}
+  #timeControls .separator{margin:0 2px}
+  #timeControls .icon{width:33px}
+}
+@media(max-width:1030px),(max-height:500px){
+  body:not(.cosmic) #tripControls{width:auto;flex:0 0 auto;padding:4px 6px;gap:3px}
+  body:not(.cosmic) #tripStops,body:not(.cosmic) #tripExit{display:none}
+  body:not(.cosmic) #tripPlay{height:34px}
+  #timeControls{margin-left:auto}
+}
+@media(max-width:810px),(max-height:500px) and (max-width:860px){
+  body:not(.cosmic) #tripPace{display:none}
+  body:not(.cosmic) #tripControls{border:0;box-shadow:none;padding:0;background:none}
+  body:not(.cosmic) .view #home,body:not(.cosmic) .view .separator{display:none}
+  footer{gap:6px}
+}
+@media(max-width:369px),(min-width:701px) and (max-width:769px),(max-height:500px) and (max-width:715px){
+  body:not(.cosmic) #tripPlay span{display:none}
+  body:not(.cosmic) #tripPlay{width:32px;height:32px;padding:0}
+}
+@media(max-width:365px){
+  body:not(.cosmic) #focus span{display:none}
+  body:not(.cosmic) #focus svg:first-child{display:block}
 }
 @media(max-width:365px),(max-height:500px){
   #tripControls .icon{width:29px;height:32px}

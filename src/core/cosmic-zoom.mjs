@@ -3,6 +3,7 @@ import {AU,AU_KM,RAD} from '../astronomy/orbits.mjs';
 import {galacticFrame} from '../astronomy/frames.mjs';
 import {localGroup} from '../astronomy/local-group.mjs';
 import {virgoCentre} from '../astronomy/galaxy-field.mjs';
+import {mpcLy,basinFocus,webFocus,supergalactic} from '../astronomy/cosmic-web.mjs';
 import {bodies} from '../astronomy/bodies.mjs';
 import {skyFocal} from './sky.mjs';
 import {freeCamera,copyFreeCamera,validFreeCamera} from './free-camera.mjs';
@@ -39,7 +40,9 @@ export const stages=[
   ['galaxy','银河系','银盘直径约 10 万光年 · 约为太阳直径的 6800 亿倍'],
   ['local','银河系近邻','距离从太阳量起 · 拖动可换角度观察'],
   ['group','本星系群','太阳到仙女座星系约 248 万光年 · 约 25 个银盘直径'],
-  ['virgo','室女座星系团','距太阳约 5380 万光年 · 部分暗弱星系为模拟']
+  ['virgo','室女座星系团','距太阳约 5380 万光年 · 部分暗弱星系为模拟'],
+  ['laniakea','拉尼亚凯亚超星系团','跨度约 5.2 亿光年 · 暖色标示本超星系团所在区域'],
+  ['web','宇宙网','近邻宇宙 · 星系巡天与密度重建，细丝为模拟']
 ];
 export const lastStop=stages.length-1;
 const localStart=6.55;
@@ -49,7 +52,8 @@ const upper=lastStop+.35;
 // One stop covers less log distance here than on the approach to Orion.
 const journey=[
   [0,0,.048],[18,1,.07],[22,2,.095],[35,3,.075],[43,4,.052],
-  [66,5,.048],[77,6,.117],[85,7,.106],[100,8,.052],[120,8.75,.030],[129,9,0]
+  [66,5,.048],[77,6,.117],[85,7,.106],[100,8,.052],[120,8.75,.030],[129,9,.044],
+  [151,10,.055],[169,11,0]
 ];
 export const tourDuration=journey.at(-1)[0];
 function levelAt(time){
@@ -321,7 +325,8 @@ export function cosmicZoom(){
       Math.max(298000,398000/aspect));
     const group=LY*Math.max(1200000,side/Math.max(w,h)*(aspect<1?4560000+1650000*shortPhone:3680000));
     const virgo=LY*(aspect<1?16300000:15300000);
-    return [v.source>=0?v.span:2.4,67,134,252000,26*LY,18100*LY,full,nearby,group,virgo].map(Math.log);
+    const basin=LY*mpcLy*(aspect<1?167:154),web=LY*mpcLy*(aspect<1?466:442);
+    return [v.source>=0?v.span:2.4,67,134,252000,26*LY,18100*LY,full,nearby,group,virgo,basin,web].map(Math.log);
   }
   function scaleAt(n){
     if(n<view.start&&view.start>0)return lerp(Math.log(.01),Math.log(view.span),n/view.start);
@@ -381,6 +386,7 @@ export function cosmicZoom(){
       delayed=clamp(delayed+dt-step,0,.12);
       frameInterval+=(dt-frameInterval)*.12;
       elapsed=Math.min(tourDuration,elapsed+step*pace);
+      if(tourDuration-elapsed<1e-6)elapsed=tourDuration;
       view.level=goal=levelAt(elapsed);
       if(elapsed>=tourDuration)playing=false;
     }else if(!seeking&&view.level!==goal){
@@ -460,6 +466,14 @@ export function cosmicZoom(){
       const bearing=.89*smoothstep(t,.10,.59)-.18*smoothstep(t,.61,.96);
       const elevation=.255*smoothstep(t,.015,.165)-.395*smoothstep(t,.165,.46)+.10*smoothstep(t,.68,.98);
       base.copy(broadside).multiply(extra.setFromEuler(angles.set(-elevation,bearing,portrait?1.49:.15)));
+      if(n>9){
+        // Turn from the Virgo sightline to the supergalactic plane. Tilt
+        // the last view slightly to separate structures at different depths.
+        const wide=smoothstep(n,9.88,11.08);
+        extra.setFromEuler(angles.set(-.19+.36*wide,2.91+.40*wide,(portrait?1.18:-.16)+.36*wide))
+          .premultiply(supergalactic);
+        base.slerp(extra,smoothstep(n,9,10.04));
+      }
       base.multiply(extra.setFromEuler(angles.set(-v.tilt,v.turn,0))).premultiply(galacticFrame);
       rotation.slerp(base,group*group);
     }
@@ -494,6 +508,12 @@ export function cosmicZoom(){
       direction.set(0,0,1).applyQuaternion(q).applyQuaternion(extra.copy(galacticFrame).invert());
       tracking.addScaledVector(direction,-dist/(LY*AU));
       arm.lerp(tracking,smoothstep(t,0,.074)).lerp(virgoCentre,smoothstep(t,.80,1));
+      // Move the pivot only once the field is wide enough. Every galaxy
+      // keeps the same heliocentric position on either side of Virgo.
+      if(n>9){
+        const sizeMpc=span/(LY*mpcLy);
+        arm.lerp(basinFocus,smoothstep(sizeMpc,5,149)).lerp(webFocus,smoothstep(n,10,11));
+      }
     }
     arm.multiplyScalar(LY*AU).applyQuaternion(galacticFrame);
     target.add(arm);
@@ -519,8 +539,13 @@ export function cosmicZoom(){
     camera.far=n<2.25?530+dist:n<4.5?dist*2.5+LY*AU*180000:dist+LY*AU*3150000;
     if(s)camera.far=Math.max(camera.far,here*AU+(environmentSpan>100*LY?LY*AU*3150000:530));
     if(s?.ice||s?.scope>1)camera.far=Math.max(camera.far,(here+100000)*AU);
-    const mapLevel=s?.outerLevel?lerp(n,Math.max(n,s.outerLevel),weight):n;
-    if(mapLevel>6.8)camera.far=Math.max(camera.far,(s?here*AU:dist)+LY*AU*245000000);
+    // A close inspection of a distant cluster still belongs to the survey,
+    // even after the wheel makes the field narrower than the Virgo field.
+    const rangeMpc=target.length()/(LY*AU*mpcLy);
+    const surveyWeight=s?smoothstep(rangeMpc,30,50)*weight:0;
+    const mapLevel=Math.max(s?.outerLevel?lerp(n,Math.max(n,s.outerLevel),weight):n,9.6*surveyWeight);
+    const fieldMpc=dist*size/(f*LY*AU*mpcLy);
+    if(mapLevel>6.8)camera.far=Math.max(camera.far,(s?here*AU:dist)+LY*AU*(mapLevel>8.9?620*mpcLy:245000000));
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8]=1-2*x;
     camera.projectionMatrix.elements[9]=2*y-1;
@@ -528,7 +553,7 @@ export function cosmicZoom(){
     camera.updateMatrixWorld(true);
     const icy=s?.ice&&dist<here*AU*.8;
     lastPose={camera,f,level:n,span,environmentSpan,x,y,dist,mapDist:dist,lens:1,target,isolation,solarCloseup:v.source===0?isolation:0,pitch,
-      mapLevel,galaxyTarget:weight>.5?s?.galaxy:null,
+      mapLevel,fieldMpc,surveyWeight,galaxyTarget:weight>.5?s?.galaxy:null,
       // A map locator and its label fade together beyond the nearby stars.
       // The ruler can temporarily recover the Sun as a distance reference.
       sunMarkerWeight:(v.measuring?1:1-smoothstep(environmentSpan/LY,36,128))*
@@ -539,6 +564,7 @@ export function cosmicZoom(){
       paths:1-smoothstep(span,151,535),belt:smoothstep(span,59,127)*(1-smoothstep(span,164,630))*Math.min(1,174/span),
       stage:icy||s?.skyOnly?3:n<.56&&v.source>=0?0:n<1.52?1:n<2.49&&span<960?2:n<3.51?3:n<4.8?4:n<5.51?5:n<localStart?6:mapLevel<7.6?7:mapLevel<8.60?8:9};
     if(s?.galaxy&&weight>.5)lastPose.stage=mapLevel<7.6?7:mapLevel<8.60?8:9;
+    if(mapLevel>8.9&&(fieldMpc>18||surveyWeight>.1))lastPose.stage=fieldMpc<275?10:11;
     return lastPose;
   }
   return {begin,frame,seek,wheel,drag,advance,reset,toggle,restore,hold,anchor,take,adopt,focusCore,focusIce,focusGalaxy,flyTo,look,key,stop,

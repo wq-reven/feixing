@@ -3,6 +3,7 @@
 import {chromium} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {openViewer} from './viewer.mjs';
+import {lastStop} from '../src/core/cosmic-zoom.mjs';
 import assert from 'node:assert/strict';
 const arg=(key,fallback)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.split('=')[1]??fallback;
 const fast=process.argv.includes('--fast'),local=process.argv.includes('--local'),oort=process.argv.includes('--oort');
@@ -10,7 +11,8 @@ const direct=process.argv.includes('--direct');
 const arms=direct||process.argv.includes('--arms'),passage=process.argv.includes('--stars');
 // Combine --stars and --arms to measure the handoff in one continuous run.
 const virgo=process.argv.includes('--virgo');
-const start=passage?'oort':oort?'kuiper':arms?'orion':local?'local':virgo?'group':null;
+const web=process.argv.includes('--web'),basin=process.argv.includes('--laniakea');
+const start=passage?'oort':oort?'kuiper':arms?'orion':local?'local':virgo?'group':basin?'virgo':web?'laniakea':null;
 const width=Number(arg('width',1280)),height=Math.round(width*9/16);
 const tag=arg('tag','run').replace(/[^\w-]/g,'');
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
@@ -87,14 +89,14 @@ try{
   }
   if(!direct)await p.evaluate(()=>{window.capture=true});
   if(!start)await p.keyboard.press('z');
-  await p.waitForSelector('#tripControls:not([hidden])');
+  await p.waitForSelector('body.cosmic #tripControls');
   if(!direct)await p.evaluate(({fast,local})=>{
     const play=document.querySelector('#tripPlay');
     if(!local)play.click();
     if(fast){document.querySelector('#tripPace').click();document.querySelector('#tripPace').click()}
     play.click();
   },{fast,local:!!start});
-  const end=direct?6:arms?7:passage?5:oort?4:9;
+  const end=direct?6:arms?7:passage?5:oort?4:local||virgo?9:lastStop;
   await p.waitForFunction(end=>window.framesSeen.at(-1)?.level>=end,end,{timeout:300000});
   // A missing atlas makes a deceptively fast sweep. Reject that run.
   const glError=await p.evaluate(()=>document.querySelector('#sky').getContext('webgl2').getError());
@@ -135,7 +137,12 @@ try{
       'rAF >25 ms',leg.filter(f=>f.raf>25).length,'buffer [ms,width]',changes.map(f=>[f.ms-leg[0].ms,f.w]));
   }
   if(local)assert.ok(rows.some(f=>f.points>=39600&&f.draws>=4),'Missing nearby galaxies');
-  if(end===9)assert.ok(rows.some(f=>f.level>8.7&&f.instances>=17000),'Missing Virgo field');
+  if(end>=9&&!web)assert.ok(rows.some(f=>f.level>8.7&&f.level<9.08&&f.instances>=17000),'Missing Virgo field');
+  if(end===lastStop){
+    const leg=rows.filter(f=>f.level>=9.95);
+    assert.ok(leg.length&&leg.every(f=>f.instances>90000),'Missing web data');
+    console.log('Web drawing buffer widths',Array.from(new Set(leg.map(f=>f.w))));
+  }
   if(passage){
     for(const level of [4.43,4.56,4.7,4.8]){
       const sector=rows.filter(f=>Math.abs(f.level-level)<.03);

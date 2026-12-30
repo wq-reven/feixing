@@ -158,7 +158,7 @@ try{
     assert.match(await page.getAttribute('#tripPlay','aria-label'),/暂停/);
     assert.deepEqual(skyRequests,initialSky,'repeat visits must reuse all sky assets');
     await key('KeyR');await wait(800);
-    assert.ok(await page.isHidden('#tripControls'));
+    assert.ok(await page.isVisible('#tripControls')&&await page.isHidden('#tripTitle'));
     await page.goto(new URL('?explore=proxima',base).href,{timeout:60000});
     await ready();
     if(mobile){

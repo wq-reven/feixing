@@ -6,6 +6,7 @@ import {discVS,discFS,speckVS,speckFS,armVS,armFS} from '../shaders/galaxy.mjs';
 import {localGroup} from '../astronomy/local-group.mjs';
 import {groupVS,groupFS,knotsVS,knotsFS} from '../shaders/local-group.mjs';
 import {galaxyField} from './galaxy-field.mjs';
+import {cosmicWeb} from './cosmic-web.mjs';
 import {stellarVS,stellarFS} from '../shaders/star-passage.mjs';
 import {galacticCore} from './galactic-core.mjs';
 import {oortCloud} from './oort-cloud.mjs';
@@ -251,6 +252,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
   function renderArms(renderer,camera){
     armLight.value=null;
     if(!ready||!group.visible)return;
+    web.render(renderer,camera);
     const layer=arms.layer,live=disc.visible&&layer.visible;
     // Upload the static buffers on an earlier frame of a continuous tour.
     // One transparent point is enough to prime the actual GPU pipeline.
@@ -277,6 +279,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
   }
   group.add(ecliptic);scene.add(group);
   group.scale.setScalar(milkyUnit);
+  const web=cosmicWeb(group,milkyUnit,screen,redraw,compile);
   group.quaternion.copy(galacticFrame);
   ecliptic.quaternion.copy(galacticInverse);
   group.visible=false;
@@ -351,6 +354,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     group.visible=!!pose;
     if(!pose){
       lastSpan=0;core?.hide();
+      web.release();
       if(armTarget){armTarget.dispose();armTarget=null;armLight.value=null}
       return;
     }
@@ -358,6 +362,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     group.position.copy(origin);
     const {camera,f}=pose,span=pose.environmentSpan;
     const ly=span/LY,w=screen.value.x,h=screen.value.y;
+    web.update(pose);
     const outer=core.update(pose,state,origin,w,h,dt);
     // Reuse a pair of matrices instead of recording a trail per star.
     // A cut, resize, pause or a first frame always has a closed shutter.
@@ -386,7 +391,8 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     const fromProxima=arriving?1-smoothstep(pose.solarArrival,.66,.95):smoothstep(exposure.inbound.value,.05,.42);
     marker(visible*(1-smoothstep(sunSize,1.45,5.8))*pose.sunMarkerWeight*Math.max(strength,fromProxima),
       T.MathUtils.lerp(64-41*smoothstep(Math.log10(span),1,10),46,fromProxima));
-    galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-.65*smoothstep(pose.mapLevel,7.35,8.65)),density);
+    galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-.65*smoothstep(pose.mapLevel,7.35,8.65))*
+      (1-smoothstep(pose.fieldMpc,5,34)),density);
     if(!ready)return;
     if(!iceWarmed&&ly<15){
       // Only near the solar system. Avoid uploading ice-rock textures on
@@ -457,6 +463,13 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       return {point:p.clone().multiplyScalar(milkyUnit).applyQuaternion(galacticFrame),centre,galaxy};
     }
     if(tag)return hit(towards.copy(from).addScaledVector(rayAt(tag.x,tag.y),tag.depth),true,tag.galaxy);
+    if(pose.fieldMpc>9){
+      for(const item of web.markers){
+        const {x:sx,y:sy,z:sz}=item.pos;
+        const pt=project(sx,sy,sz,camera);
+        if(pt&&Math.hypot(pt[0]-x,pt[1]-y)<(touch?17:9))return hit(item.pos,true);
+      }
+    }
     const rock=ice?.pick(x,y,pose,touch);
     if(rock)return rock;
     rayAt(x,y);
@@ -515,6 +528,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
   }
   const zero=new T.Vector3();
   return {prepare,update,renderArms,names,project,pick,iceSample:()=>ice?.sample(),get companions(){return neighbours.members},
+    get webReady(){return web.ready},get webMissing(){return web.failed},get regions(){return web.markers},
     get landmarks(){return outerField?.mesh.visible?outerField.names:[]},
     get fieldReady(){return surveyLoaded&&(!!outerField||fieldMissing)},get fieldMissing(){return fieldMissing},
     get ready(){return ready},get unavailable(){return unavailable}};

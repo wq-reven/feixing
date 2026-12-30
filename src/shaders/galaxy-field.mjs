@@ -4,7 +4,7 @@
 export const fieldVS=`
 attribute vec3 centre,axis;
 attribute vec4 profile;
-uniform float unitLy,focal,level;
+uniform float unitLy,focal,level,fieldWeight;
 uniform int namedCount;
 uniform vec3 virgoCentre;
 uniform vec2 screen;
@@ -22,6 +22,7 @@ void main(){
   float power=profile.y;
   float opacity=local?smoothstep(6.96,7.42,level)*(1.-smoothstep(8.07,8.48,level)):
     faint?smoothstep(8.16,8.64,level):smoothstep(7.04,7.96,level);
+  opacity*=fieldWeight;
   if(opacity<.001||depth<1.||any(greaterThan(abs(clip.xy),vec2(clip.w*2.8)))){
     gl_Position=vec4(2.,2.,2.,1.);return;
   }

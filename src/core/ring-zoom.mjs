@@ -125,7 +125,7 @@ export function ringZoom(body){
     view={...data};goal=view.level;
     start.fromArray(data.start);pivot.fromArray(data.pivot);
   }
-  return {wheel,apply,drag,reset,restore,depthAt,
+  return {wheel,apply,drag,reset,restore,depthAt,hold(){if(view)goal=view.level},
     snapshot:()=>view&&{...view,start:start.toArray(),pivot:pivot.toArray()},
     get active(){return !!view},get remaining(){return view?goal:0},
     get moving(){return !!view&&goal!==view.level}};

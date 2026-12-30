@@ -46,7 +46,11 @@ nav [aria-pressed="false"]{color:#7d889a}
 #scale .caret{margin-left:2px}
 #full{margin-right:-8px}
 #full svg{width:19px;height:19px}
-footer{bottom:var(--bottom);min-height:64px}
+footer{
+  --gutter:clamp(12px,1.3vw,22px);
+  --bottom:calc(clamp(10px,1.5vh,16px) + env(safe-area-inset-bottom));
+  bottom:var(--bottom);min-height:64px
+}
 #calendar{display:block;height:auto;text-align:left;border-radius:6px}
 .sub{font-size:12px;color:#b9c2cf;letter-spacing:.12em;gap:8px;margin-bottom:8px}
 .sub b{background:var(--amber);width:6px;height:6px;border-radius:50%;box-shadow:0 0 9px #ffb958aa}
@@ -84,7 +88,7 @@ time{font:500 21px/1.1 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-
 @media(max-width:350px),(max-height:500px) and (max-width:510px){
  .view #home,.view .separator{display:none}
 }
-#focus{margin-right:-10px}
+#focus{margin-right:0}
 #focus span{min-width:60px}
 #focus svg:first-child{display:none}
 .popup{position:fixed;z-index:4;padding:7px;border-radius:18px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#465569 transparent;max-width:calc(100% - 24px);animation:appear .18s ease-out}
@@ -189,7 +193,7 @@ nav button:not(.icon),nav button.icon{width:36px}
 }
 @media(max-height:500px){
 :root{--top:calc(8px + env(safe-area-inset-top));--bottom:calc(8px + env(safe-area-inset-bottom));--gutter:18px}
-footer{min-height:43px}
+footer{--bottom:calc(6px + env(safe-area-inset-bottom));min-height:43px}
 .logo{width:36px;height:36px}
 .dock{padding:4px 8px;gap:1px}
 .dock .icon,#toggle{width:34px;height:34px}#toggle svg{width:19px;height:19px}
@@ -387,7 +391,13 @@ header .brand{display:none}
 @media(max-width:700px) and (min-height:501px){
   #tileCredit{bottom:auto;top:calc(var(--top) + 102px);width:min(94vw,300px)}
 }
-@media(max-height:500px){#tileCredit{bottom:0;padding:1px 4px;font-size:10px}}
+@media(min-width:701px) and (min-height:501px){
+  #tileCredit:not([hidden]) ~ footer{bottom:calc(25px + env(safe-area-inset-bottom))}
+}
+@media(max-height:500px){
+  #tileCredit{bottom:0;padding:1px 4px;font-size:10px}
+  #tileCredit:not([hidden]) ~ footer{bottom:calc(18px + env(safe-area-inset-bottom))}
+}
 @media(max-width:700px) and (min-height:501px){
   #earthZoom{top:calc(var(--top) + 56px);bottom:auto}
   #earthZoom button{height:32px;width:32px}

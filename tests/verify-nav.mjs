@@ -195,8 +195,8 @@ try{
   }
   for(const [w,h] of (mobile?[[390,844],[320,568],[844,390]]:[[1440,860],[1051,700],[900,600],[800,510],[720,590],[640,395]])){
     await p.setViewportSize({width:w,height:h});await wait(180);
-    const boxes=await p.evaluate(()=>['#calendar','.dock','.view'].map(sel=>document.querySelector(sel).getBoundingClientRect().toJSON()));
-    for(let a=0;a<3;a++)for(let b=a+1;b<3;b++){
+    const boxes=await p.evaluate(()=>['#calendar','#timeControls','.view','#tripControls'].map(sel=>document.querySelector(sel).getBoundingClientRect().toJSON()));
+    for(let a=0;a<boxes.length;a++)for(let b=a+1;b<boxes.length;b++){
       const p=boxes[a],q=boxes[b];
       assert.ok(p.right<=q.x||p.x>=q.right||p.bottom<=q.y||p.y>=q.bottom,'Footer overlap at '+w+'x'+h);
     }

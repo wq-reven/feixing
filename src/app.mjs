@@ -92,7 +92,7 @@ async function run(){
   const rings=ringZoom(objects[6]),ringCamera=new T.PerspectiveCamera();
   const trip=cosmicZoom(),galaxy=milkyWay(scene,resolution,dpr,()=>{dirty=true},resources,
     layer=>renderer.compileAsync(layer,perspective,scene),belt.rockGeometry);
-  const tripUI=tripInterface(trip,galaxy,state,tripStop,playTrip,()=>visit(-1),factor=>{
+  const tripUI=tripInterface(trip,galaxy,state,tripStop,playFromHere,()=>visit(-1),factor=>{
     if(!trip.current)return;
     views.record('scale');trip.wheel(factor,true);dirty=true;
   },()=>{dirty=true},()=>openProxima(true),approachCore);
@@ -124,7 +124,7 @@ async function run(){
       draw(0,false);
     }
   });
-  let launch=false;
+  let launch=false,outbound=false;
   for(const b of objects.slice(1))b.path=makePath(system,b.tint,resolution);
 
   let width,height,focal,mapFocal,homePitch,homeY,compact,flightRock=null;
@@ -322,6 +322,7 @@ async function run(){
       freeLens,lensLimit,freeEarthFrame,ringZoom:rings.snapshot(),cosmic:trip.snapshot()};
   }
   function restoreView(saved,bookmark){
+    outbound=false;
     if(pose)fade.begin(camera);
     stopTrip();
     trip.restore(saved.cosmic);state.cosmic=!!trip.current;
@@ -356,6 +357,7 @@ async function run(){
     goTo(...args);
   }
   function beginTrip(){
+    outbound=false;
     pendingOut=0;moonLock=null;
     // Match the apparent disc at entry while changing the local coordinate
     // unit from the compressed inspection model to a true AU.
@@ -471,6 +473,7 @@ async function run(){
   }
   function playTrip(){
     ui.closeMenu();
+    if(outbound){playFromHere();return}
     if(state.cosmic&&(trip.current.level<lastStop||trip.playing)){
       trip.toggle();dirty=true;return;
     }
@@ -483,9 +486,41 @@ async function run(){
       goTo(replaySun?0:3);launch='tour';
     }
   }
+  // Let the local cameras finish the same zoom used by a wheel gesture.
+  // No need to replace a planet, moon or ring view with an Earth preset.
+  function playFromHere(){
+    if(state.cosmic){playTrip();return}
+    if(!pose||proxima.active||director.space)return;
+    ui.closeMenu();
+    if(!outbound){views.record();galaxy.prepare()}
+    outbound=!outbound;
+    goalZoom=zoom;desiredLens=freeLens;pendingOut=0;
+    nav.settle();rings.hold();dirty=true;
+  }
+  function advanceOutbound(dt){
+    if(!outbound||flight||!pose||dt<=0||director.space)return;
+    const atMap=state.focus<0&&!rings.active&&desiredLens<=1&&
+      (state.physical?pose.dist>45*flightAU:pose.dist>=HOME_DISTANCE*.87);
+    if(atMap){
+      beginTrip();trip.toggle();
+    }else{
+      const rate=state.focus>=MOON?.78:state.accurate||rings.active?.86:.54;
+      changeZoom(Math.exp(dt*trip.pace*rate),width*.5,height*.48,null,false,true);
+      if(state.cosmic)trip.toggle();
+    }
+    dirty=true;
+  }
   function tripStop(n){
-    if(!trip.current)return;
     views.record();
+    if(!trip.current){
+      const source=state.focus===0?0:3;
+      goTo(source);
+      if(n>0){
+        flight=null;updateLocations();cameraPose(0);
+        beginTrip();trip.seek(n,true);
+      }
+      return;
+    }
     if(n<trip.current.start){
       if(n===2)outerView();
       else goTo(n===0?3:-1);
@@ -493,6 +528,7 @@ async function run(){
     dirty=true;
   }
   function goTo(index,keepView=false,selected=belt.guide){
+    outbound=false;
     manualRoll=0;
     if(index>=MOON+moons.list.length||index< -1||!Number.isInteger(index))return;
     approach=moonLock=null;pendingOut=0;state.moonBlend=1;
@@ -574,6 +610,7 @@ async function run(){
   }
   function toggleFlight(){
     if(!pose)return;
+    outbound=false;
     pendingOut=0;moonLock=null;
     if(state.cosmic){
       views.record();trip.look();dirty=true;return;
@@ -1072,8 +1109,10 @@ async function run(){
     renderer.render(scene,camera);
     if(state.cosmic){
       if(!(pose.proximaProgress>.13))tripUI.update(pose,width,height,moons.moon);
+    }else{
+      tripUI.local(outbound,!!director.space);
+      if(!director.space)weather.draw(camera,width,height);
     }
-    else if(!director.space)weather.draw(camera,width,height);
     if(firstFrame){
       if(state.cosmic&&params.get('view')==='oort'&&pose.level===3&&!trip.current.free){
         const sample=galaxy.iceSample();
@@ -1083,7 +1122,7 @@ async function run(){
         }
       }
       if(state.cosmic&&((pose.mapLevel>=4.6||trip.current.free?.core)&&!galaxy.ready&&!galaxy.unavailable||
-          pose.mapLevel>=7&&!galaxy.fieldReady)){
+          pose.mapLevel>=7&&!galaxy.fieldReady||pose.mapLevel>=9&&!galaxy.webReady)){
         document.querySelector('#loading span').textContent=pose.mapLevel>=7?'正在载入星系群':'正在载入银河系';
         return;
       }
@@ -1216,9 +1255,12 @@ async function run(){
       desiredLens=Math.min(lensLimit,extra);
     }
   }
-  function changeZoom(factor,x,y,node,fromTripControls=false){
+  function changeZoom(factor,x,y,node,fromTripControls=false,automatic=false){
     if(!pose||factor===1)return;
-    if(pointers.size<2)views.record('zoom');
+    if(!automatic){
+      outbound=false;
+      if(pointers.size<2)views.record('zoom');
+    }
     if(state.backlight)releasePreset();
     motionUntil=performance.now()+160;
     if(state.cosmic){
@@ -1428,6 +1470,7 @@ async function run(){
     const first=!press.drag;
     if(first){
       press.drag=true;
+      outbound=false;
       views.record('drag');
       if(!state.cosmic)releasePreset();
       if(!rings.active&&state.flightView&&!state.roaming&&!press.panning){
@@ -1486,10 +1529,11 @@ async function run(){
   const tripControls=document.querySelector('#tripControls');
   function handleWheel(ev){
     const fromTripControls=ev.currentTarget===tripControls;
-    if(fromTripControls&&(!state.cosmic||proxima.active))return;
+    if(fromTripControls&&proxima.active)return;
     ev.preventDefault();
     const unit=ev.deltaMode===1?16:ev.deltaMode===2?height:1;
-    changeZoom(Math.exp(clamp(ev.deltaY*unit*.00124,-.42,.42)),ev.clientX,ev.clientY,ev.target,fromTripControls);
+    const local=fromTripControls&&!state.cosmic;
+    changeZoom(Math.exp(clamp(ev.deltaY*unit*.00124,-.42,.42)),local?width*.5:ev.clientX,local?height*.48:ev.clientY,ev.target,fromTripControls);
   }
   for(const region of [stage,tripControls])region.addEventListener('wheel',handleWheel,{passive:false,capture:true});
   canvas.addEventListener('dblclick',ev=>{
@@ -1527,11 +1571,12 @@ async function run(){
       dirty=true;
     }
     director.tick(dt);
+    advanceOutbound(dt);
     // Consume the remainder only after the previous scale has been drawn.
     if(pendingOut>0&&!state.cosmic&&!flight&&!rings.active&&!director.space&&pose&&zoom===goalZoom){
       const factor=Math.exp(pendingOut);
       pendingOut=0;
-      if(factor>1+1e-8)changeZoom(factor,zoomX*width,zoomY*height);
+      if(factor>1+1e-8)changeZoom(factor,zoomX*width,zoomY*height,null,false,true);
     }
     if(trip.moving){
       dirty=true;
@@ -1590,7 +1635,7 @@ async function run(){
   // Optional, repeatable city previews. Keep the root URL heliocentric.
   const params=new URLSearchParams(location.search),city=params.get('earth');
   const orionPreview=params.get('explore')==='orion';
-  const tripPreviews={orion:5,group:7,virgo:8};
+  const tripPreviews={orion:5,group:7,virgo:8,laniakea:9,web:10};
   if(params.get('sky')==='center'){yaw=compact?-2.97:-2.79;pitch=compact?.49:.29}
   const instant=previewDays(params.get('at')||'');
   if(!city&&!params.has('moon')){

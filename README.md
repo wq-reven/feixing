@@ -78,9 +78,11 @@ npm run dev
 
 [从太阳出发](http://127.0.0.1:5173/?explore=sun) · [从地球出发](http://127.0.0.1:5173/?explore=galaxy) · [太阳系](http://127.0.0.1:5173/?view=solar) · [柯伊伯带](http://127.0.0.1:5173/?view=kuiper) · [奥尔特云](http://127.0.0.1:5173/?view=oort) · [近邻恒星](http://127.0.0.1:5173/?view=nearby) · [猎户座旋臂](http://127.0.0.1:5173/?view=orion) · [完整银河系](http://127.0.0.1:5173/?view=galaxy) · [银河系近邻](http://127.0.0.1:5173/?view=local) · [本星系群](http://127.0.0.1:5173/?view=group) · [室女座星系团](http://127.0.0.1:5173/?view=virgo)
 
-按 **0** 选中太阳，等特写停稳后按 **Z**，可以从太阳表面上方开始观察。其他视角按 **Z**，或在「探索模式」中选「从地球到银河系」，从地球出发。默认约 66 秒到达猎户座旋臂，77 秒看全银河，85 秒看到银河系近邻，100 秒到达本星系群，约 129 秒抵达室女座星系团。镜头连续拉远，经过银河系和银河系近邻时不再停留。播放键旁的倍率可以切换半速、两倍速和正常速度，只影响镜头。要快速抵达银河系，可从「观察目标」中选「银河系」。原有 G 键的「银河视角」仍用于观察太阳系短时间内的运动轨迹。
+左下角日期旁的「穿行」可以从当前全景、行星或卫星视角开始播放。再点一次暂停镜头，不影响模拟时钟。窄屏上先显示简化的播放按钮，拉远到太阳系后展开刻度。
 
-从太阳、地球特写、行星全景或柯伊伯带向外滚动，触屏上双指捏合，反向缩放可以循原路返回。左键或单指拖动从上方、侧面或下方观察，右键拖动平移。底部十个刻度可选目的地，左右箭头可切换相邻尺度。Z 或底部播放键控制镜头，O 切换轨迹，L 切换标注，I 切换沉浸模式，R 返回全景。
+按 **0** 选中太阳，等特写停稳后按 **Z**，可以从太阳表面上方开始观察。其他视角按 **Z**，或在「探索模式」中选「从地球到银河系」，从地球出发。默认约 66 秒到达猎户座旋臂，77 秒看全银河，85 秒看到银河系近邻，100 秒到达本星系群，约 129 秒抵达室女座星系团，151 秒到达拉尼亚凯亚，169 秒抵达宇宙网。镜头连续拉远，经过银河系和银河系近邻时不再停留。播放键旁的倍率可以切换半速、两倍速和正常速度，只影响镜头。要快速抵达银河系，可从「观察目标」中选「银河系」。原有 G 键的「银河视角」仍用于观察太阳系短时间内的运动轨迹。
+
+从太阳、地球特写、行星全景或柯伊伯带向外滚动，触屏上双指捏合，反向缩放可以循原路返回。左键或单指拖动从上方、侧面或下方观察，右键拖动平移。底部十二个刻度可选目的地，左右箭头可切换相邻尺度。Z 或底部播放键控制镜头，O 切换轨迹，L 切换标注，I 切换沉浸模式，R 返回全景。
 
 手动滚轮、双指缩放和拖动随时接管运镜。滚轮沿指针所在的三维射线移动，触屏以双指中点为准。双击星图可以设定旋转中心。对准天体时以它所在的深度缩放，空白处使用当前焦平面。手动跨尺度会保留观察方向和滚转角。按 Z 可主动恢复引导路线，选择命名站点可回到该站的预设构图。
 
@@ -145,7 +147,7 @@ npm run dev
 
 [从银河系近邻出发](http://127.0.0.1:5173/?explore=group) · [从本星系群出发](http://127.0.0.1:5173/?explore=virgo) · [室女座星系团](http://127.0.0.1:5173/?view=virgo)
 
-按 1× 播放，从银河系近邻到本星系群约 15 秒，随后用 29 秒穿过星系际空间，经过 M81、M82、风车星系 M101、涡状星系 M51 和 NGC 4565 附近，再从室女座星系团内部拉远。沿途把前景星系的视直径适当放大，让旋臂、尘带和核球在掠过时更易分辨。中景以较暗的星系盘衬托，背景保留小而暗的成员。所有星系中心的位置不随镜头变化，星系盘的纹理和发光区为程序模拟。按 Z 暂停，瞄准星系或名称滚动放大，拖动可旋转视角。底部最后两个刻度分别回到本星系群和室女座星系团。标尺默认收起，手动缩放保留朝向。
+按 1× 播放，从银河系近邻到本星系群约 15 秒，随后用 29 秒穿过星系际空间，经过 M81、M82、风车星系 M101、涡状星系 M51 和 NGC 4565 附近，再从室女座星系团内部拉远。沿途把前景星系的视直径适当放大，让旋臂、尘带和核球在掠过时更易分辨。中景以较暗的星系盘衬托，背景保留小而暗的成员。所有星系中心的位置不随镜头变化，星系盘的纹理和发光区为程序模拟。按 Z 暂停，瞄准星系或名称滚动放大，拖动可旋转视角。底部第九、第十个刻度分别回到本星系群和室女座星系团。标尺默认收起，手动缩放保留朝向。
 
 [仙女座星系](http://127.0.0.1:5173/?view=m31) · [三角座星系](http://127.0.0.1:5173/?view=m33) · [大麦哲伦星云](http://127.0.0.1:5173/?view=lmc) · [小麦哲伦星云](http://127.0.0.1:5173/?view=smc)
 
@@ -167,6 +169,18 @@ M31 和 M33 的倾角、位置角及近侧方位参考 [van der Marel 等的表 
 - 沿途部分旋涡星系使用观测位置角和倾角，参见 [M81](https://www.aanda.org/articles/aa/pdf/2023/08/aa46503-23.pdf#page=23)、[M82](https://orbit.dtu.dk/files/409821288/aa53865-25.pdf#page=3)、[M101](https://academic.oup.com/view-large/129670042)、[M51](https://arxiv.org/abs/1401.3759)、[NGC 4565](https://www.aanda.org/articles/aa/pdf/2016/01/aa26013-15.pdf#page=4)和[室女座旋涡星系](https://www.aanda.org/articles/aa/pdf/2012/09/aa19689-12.pdf#page=3)。其余朝向、近侧选择与小尺度纹理为模拟。对屏幕上很小的星系适当放大并调整亮度，不能用显示直径推算物理尺寸。
 
 在 `test-output/virgo-source` 保留原始数据。需要重建时，使用 [dwarf_all.csv](https://raw.githubusercontent.com/apace7/local_volume_database/main/data/dwarf_all.csv) 和 [catalog.fits](https://raw.githubusercontent.com/davidohlson/50MGC/master/data/catalog.fits)（本机文件名 `50mgc.fits`），执行 `node tools/prepare-galaxy-field.mjs`。执行 `node tools/prepare-neighbour-light.mjs` 可从 PIA25162 至 PIA25165 及四张 Swift 拼图重建分布图。两份生成数据合计约 583 KB。执行 `node tests/verify-virgo.mjs` 检查目录、星系在镜头中可分辨的时长与反向缩放，执行 `npm.cmd run benchmark:tour -- --local --width=1536 --dpr=1.25 --tag=virgo` 测试后两段。
+
+### 拉尼亚凯亚超星系团和宇宙网
+
+[从室女座连续播放](http://127.0.0.1:5173/?explore=laniakea) · [拉尼亚凯亚全景](http://127.0.0.1:5173/?view=laniakea) · [从拉尼亚凯亚播放](http://127.0.0.1:5173/?explore=web) · [宇宙网全景](http://127.0.0.1:5173/?view=web)
+
+正常速度下，从室女座转向超星系平面约需 22 秒，再拉远 18 秒抵达近邻宇宙网。视角连续变化，星系在三维空间保持固定位置。暖色帮助辨认巨引源附近的结构，远景逐渐突出纤维、交汇处和空洞。打开标尺可查看当前视野宽度与星系团的估计距离。旋转和缩放可观察不同方向的投影。
+
+- [Tully 等对拉尼亚凯亚的定义](https://arxiv.org/abs/1409.0880)基于星系的运动。这里采用其约 160 Mpc 的尺度及巨引源附近的参考位置。暖色渐变只提示区域，不能用来判定星系归属。宇宙网仅覆盖近邻宇宙。
+- [2MRS 巡天](https://arxiv.org/abs/1108.0669)的星系与[星系群目录](https://arxiv.org/abs/1503.03134)沿用 [CORAS](https://github.com/rlilow/CORAS/tree/45ab25635aa32869ce207511d556ea257ab8a591/data) 发布的数据。50 Mpc 内继承原有位置，用其中 5,939 个较亮成员过渡。外侧加入 39,730 条巡天记录。估距采用星系群速度、近似微波背景参考系校正与 H₀ = 75 km/s/Mpc。满足误差和一致性筛选的 2,979 条记录改用 [Cosmicflows-3](https://arxiv.org/abs/1605.01765) 的星系群距离模数。群内景深、外形和亮度经过模拟或调整。
+- 更大尺度的密度变化参考 [Courtois 等的 Cosmicflows-4 密度重建](https://arxiv.org/abs/2211.16390)。使用[项目发布的分组版 64³ 网格](https://projets.ip2i.in2p3.fr/cosmicflows/)，原始 FITS 按 SGZ、SGY、SGX 的快慢次序读取。根据局部密度峰和邻域生成示意细丝。银河遮挡带内按相邻纬带估计缺测结构。远处未充分采样的次级结构由固定种子生成。天体标注来自目录或物理参考位置。纤维没有逐条实测，颜色不代表肉眼观测的色彩。
+- 网页按需加载约 0.8 MB 的 `assets/data/cosmic-web.bin`，在后台线程生成三维分布，无需安装额外依赖。重建时先准备现有 `galaxy-field.bin`，将上述 CORAS 中的 `2MRS_group_member_catalog.dat` 和 `CF3_group_catalog.dat`，以及 [CF4gp_new_64-z008_delta.fits](https://github.com/Leolardo/Laniakea_Backreaction_nb/blob/c9351d81ea224abec0e75ad4ce03d6a0ed6722b0/CF4gp_new_64-z008_delta.fits) 放在 `test-output/web-source/`，执行 `node tools/prepare-cosmic-web.mjs`。
+- 运行 `node tests/verify-cosmic-web.mjs` 验证数据、时间、视角连续性和指针缩放。运行 `npm.cmd run benchmark:tour -- --laniakea --width=1536 --dpr=1.25 --tag=web` 测试新增的两段，换成 `--web` 可只测最后一段。
 
 银河之旅使用的近邻恒星表和银盘贴图另占约 1.60 MB，均按需加载。无需联网即可浏览。重建时将 [ESA 无标注 5000 像素源图](https://media.esa.int/legacy/web/images/esa_multimedia/images/2025/01/the_best_milky_way_map_by_gaia/26530986-1-eng-GB/The_best_Milky_Way_map_by_Gaia.jpg?dl) 和 [HYG CSV](https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv) 分别存入 `test-output/milkyway-model/full.jpg` 和 `test-output/milkyway-model/hygdata_v41.csv`，执行 `node tools/prepare-milky-way.mjs`。用 `npm.cmd run test:galaxy` 检查坐标、连续缩放、视差、触控、轨迹和 WebGL 画面。手机视口测试不反映真机性能。
 

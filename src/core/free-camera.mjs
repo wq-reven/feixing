@@ -7,7 +7,7 @@ export function validFreeCamera(s){
   return s==null||vector(s.q,4)&&Math.abs(Math.hypot(...s.q)-1)<1e-5&&vector(s.point,3)&&
     [s.x,s.y,s.u,s.v,s.lens,s.sky,s.ratio].every(finite)&&s.lens>0&&s.sky>0&&s.ratio>0&&
     (s.ice===undefined||finite(s.ice)&&s.ice>=0)&&
-    (s.outerLevel===undefined||finite(s.outerLevel)&&s.outerLevel>=7&&s.outerLevel<=9.35)&&
+    (s.outerLevel===undefined||finite(s.outerLevel)&&s.outerLevel>=7&&s.outerLevel<=11.35)&&
     (s.scope===undefined||finite(s.scope)&&s.scope>=1&&s.scope<=64);
 }
 export const copyFreeCamera=s=>s&&{...s,q:s.q.slice(),point:s.point.slice()};

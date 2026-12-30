@@ -1,11 +1,11 @@
 import {MathUtils} from 'three';
 import {LY,R0,solarDiameter,stages,lastStop} from '../core/cosmic-zoom.mjs';
 import {milestones,localGroup} from '../astronomy/local-group.mjs';
-import {AU_KM} from '../astronomy/orbits.mjs';
+import {AU,AU_KM} from '../astronomy/orbits.mjs';
 const $=id=>document.getElementById(id);
 const {smoothstep}=MathUtils;
 const ly=d=>d.toFixed(d<10?2:1)+' 光年';
-const farDistance=d=>(d/10000).toFixed(d>=1e6?0:1)+' 万光年';
+const farDistance=d=>d>=1e8?+(d/1e8).toFixed(2)+' 亿光年':(d/10000).toFixed(d>=1e6?0:1)+' 万光年';
 const updateText=(node,s)=>{if(node.textContent!==s)node.textContent=s};
 const number=n=>(+n.toPrecision(3)).toLocaleString('en-US',{maximumFractionDigits:5});
 const solarCount=n=>n>=1e12?number(n/1e12)+' 万亿':n>=1e8?number(n/1e8)+' 亿':n>=1e4?number(n/1e4)+' 万':number(n);
@@ -86,12 +86,34 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     pace.title='镜头速度 · 点击切换到'+(speed===1?'半速':speed===.5?'两倍速':'正常速度');
     pace.setAttribute('aria-label','镜头速度 '+speed+' 倍，点击切换');
   };
-  $('tripExit').onclick=exit;
-  let last=-1,status='',visible=false;
+  const closeButton=$('tripExit');
+  closeButton.onclick=exit;
+  let last=-1,status='',visible=false,localKey='';
+  function local(playing,hidden=false){
+    const key=state.focus+'-'+playing+'-'+hidden;
+    if(key===localKey)return;
+    localKey=key;
+    dock.hidden=hidden;
+    closeButton.hidden=!playing;
+    dock.dataset.stage=state.focus<0?'solarMap':'localView';
+    const verb=playing?'暂停镜头':'从当前视角播放';
+    playButton.title=verb;
+    playButton.setAttribute('aria-label',verb);
+    icon.setAttribute('href',playing?'#pause':'#play');
+    playButton.lastElementChild.textContent=playing?'暂停':'穿行';
+    const start=state.focus<0?1:0;
+    rail.style.setProperty('--step',start*100/lastStop+'%');
+    const name=state.focus===0?'太阳':'地球';
+    buttons[0].setAttribute('aria-label',name);
+    buttons[0].firstElementChild.textContent=name;
+    for(const [i,b] of buttons.entries())b.setAttribute('aria-current',String(i===start));
+  }
   function show(on){
     if(visible===on)return;
     visible=on;
-    title.hidden=dock.hidden=pins.hidden=rulerButton.hidden=!on;
+    title.hidden=pins.hidden=rulerButton.hidden=!on;
+    dock.hidden=false;closeButton.hidden=!on;
+    status=localKey='';
     rulerButton.setAttribute('aria-pressed',String(on&&zoom.current.measuring===true));
     document.body.classList.toggle('cosmic',on);
     $('labels').style.opacity='';
@@ -135,9 +157,9 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       buttons[0].firstElementChild.textContent=solar?'太阳':'地球';
       for(const [i,button] of buttons.entries())button.setAttribute('aria-current',String(i===stage));
     }
-    const unavailable=stage>=5&&model.unavailable||stage>=7&&model.fieldMissing;
+    const unavailable=stage>=5&&model.unavailable||stage>=7&&model.fieldMissing||stage>=10&&model.webMissing;
     title.lastElementChild.hidden=!measuring&&!unavailable;
-    if(unavailable)updateText(title.lastElementChild,model.fieldMissing?'河外星系数据暂时不可用':'银河分布图加载失败，请刷新页面');
+    if(unavailable)updateText(title.lastElementChild,model.webMissing?'宇宙网数据暂时不可用，请刷新页面':model.fieldMissing?'河外星系数据暂时不可用':'银河分布图加载失败，请刷新页面');
     rail.style.setProperty('--step',Math.min(100,(nearCore?6:pose.level)*100/lastStop)+'%');
     const verb=zoom.playing?'暂停镜头':pose.level>=lastStop?'重新播放':nearCore?'返回银河系':'继续拉远';
     if(status!==verb){
@@ -291,6 +313,25 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       }
     }
     const nearby=smoothstep(distance,4.8,14)*(1-smoothstep(distance,42,183));
+    if(state.names&&pose.fieldMpc>8){
+      const mpc=pose.fieldMpc;
+      const far=smoothstep(mpc,190,310);
+      let count=0;
+      for(const area of model.regions){
+        const {id,name,pos}=area;
+        const close=id==='virgoCluster'||id==='localGroup';
+        const core=id==='greatAttractor'||id==='laniakea';
+        const weight=id==='laniakea'?smoothstep(far,.46,1):id==='greatAttractor'?1-smoothstep(far,0,.46):
+          close||id==='cluster100003'||id==='cluster200002'||id==='cluster100006'?1-far:1;
+        const alpha=weight*smoothstep(mpc,close?8:27,close?23:80);
+        if(alpha<.05)continue;
+        const pt=project(pos.x,pos.y,pos.z);
+        if(!pt||pt[2]<.07*pose.dist/(LY*AU))continue;
+        const sub=core?(id==='laniakea'?'约 5.2 亿光年宽':'引力汇聚区'):area.distance?'约 '+farDistance(area.distance):'银河系所在星系群';
+        label(id,pt,name,sub,alpha*(core?1:.88),'milestone',pt[0]<w*.5?-1:1,core?12:5);
+        if(seen.has(id)&&++count>=(tiny?4:8))break;
+      }
+    }
     const triple=smoothstep(distance,3.98,4.45)*(1-smoothstep(distance,6.55,9.6));
     for(const {id,name,distance:range,pos} of milestones){
       const ratio=distance/range;
@@ -323,5 +364,5 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     }
     for(const [id,pin] of markers)if(!seen.has(id))pin.hidden=true;
   }
-  return {show,update,hitProxima,pick};
+  return {show,local,update,hitProxima,pick};
 }

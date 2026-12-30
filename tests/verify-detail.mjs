@@ -108,12 +108,12 @@ try{
   await go('view=sun');
   const sun=await sample('umbra');
   await burst(sun.x,sun.y,.62);await wait(950);
-  assert.ok(await p.isHidden('#tripControls'),'Keep the Sun and planets in one continuous local camera');
+  assert.ok(await p.isHidden('#tripTitle'),'Keep the Sun and planets in one continuous local camera');
   const receding=await sample('umbra');
   assert.ok(Math.abs(receding.radius/sun.radius-.62)<.02,'Sun did not recede at the wheel ratio');
   await burst(sun.x,sun.y,4);await wait(1950);
   const home=await sample('umbra');
-  assert.ok(await p.isHidden('#tripControls'));
+  assert.ok(await p.isVisible('#tripControls')&&await p.isHidden('#tripTitle'));
   console.log('Solar close-up reverse zoom',home.radius/sun.radius);
   assert.ok(Math.abs(home.radius/sun.radius-2.48)<.02,'Dropped wheel travel at the boundary');
   const brightness=[];

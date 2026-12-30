@@ -72,7 +72,7 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
     geo.setAttribute(key,new T.InstancedBufferAttribute(values,size));
   }
   const uniforms={unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,clouds,
-    namedCount:{value:names.length},virgoCentre:{value:virgoCentre}};
+    namedCount:{value:names.length},virgoCentre:{value:virgoCentre},fieldWeight:{value:1}};
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader:fieldVS,fragmentShader:fieldFS,
     transparent:true,depthTest:false,depthWrite:false,blending:T.CustomBlending,
     blendSrc:T.OneMinusDstColorFactor,blendDst:T.OneFactor}));
@@ -81,7 +81,8 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
   const eye=new T.Vector3(),clip=new T.Vector3();
   function update(pose){
     const {mapLevel:level,f,camera}=pose;
-    mesh.visible=level>6.96;
+    const visibility=uniforms.fieldWeight.value=1-smoothstep(pose.fieldMpc,5,36);
+    mesh.visible=level>6.96&&visibility>.001;
     if(!mesh.visible)return;
     uniforms.focal.value=f;
     uniforms.level.value=level;
@@ -89,7 +90,7 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
     for(const item of names){
       eye.copy(item.pos).applyMatrix4(group.matrix).applyMatrix4(camera.matrixWorldInverse);
       const depth=-eye.z/unitLy,range=eye.length()/unitLy;
-      item.alpha=depth>0?(item.local?smoothstep(level,6.96,7.42)*(1-smoothstep(level,8.07,8.48)):
+      item.alpha=depth>0?visibility*(item.local?smoothstep(level,6.96,7.42)*(1-smoothstep(level,8.07,8.48)):
         smoothstep(level,7.04,7.96))*smoothstep(range/item.radius,.45,2.4):0;
       const lift=item.local?1:galaxyScale(range*1e-6,profile[4*item.index+1],true);
       item.size=depth>0?f*item.radius*lift/depth:0;

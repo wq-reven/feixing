@@ -115,7 +115,7 @@ observer.wheel(1.09);observer.advance(.04);
 assert.ok(observer.current.level>turning,'wheel must interrupt a longer zoom at the current position');
 observer.seek(2);observer.advance(.04);observer.toggle();
 assert.ok(!observer.moving,'pause should work between any two stops');
-assert.equal(tourDuration,129);
+assert.equal(tourDuration,169);
 for(const speed of [1,.5,2]){
   observer.seek(0,true);observer.toggle();
   assert.equal(observer.pace,speed);
@@ -329,10 +329,18 @@ try{
   await p.waitForSelector('#groupRuler',{state:'hidden'});
   assert.doesNotMatch(await p.innerText('#galaxyPins'),/光年|直径/);
   await shot('group');
-  await click('[data-stop=virgo]');await settle(lastStop);
+  await click('[data-stop=virgo]');await settle(9);
   assert.equal(await p.getAttribute('#tripControls','data-stage'),'virgo');
   assert.ok(await p.isHidden('[data-pin=sun] .caption'));
   await shot('virgo');
+  for(const [stop,n] of [['laniakea',10],['web',11]]){
+    await click('[data-stop='+stop+']');await settle(n);
+    assert.equal(await p.getAttribute('#tripControls','data-stage'),stop);
+    const pic=await sample();
+    assert.ok(pic.error===0&&pic.stars>100&&pic.sky>.1,'Missing web at '+stop);
+    assert.match(await p.innerText('#galaxyPins'),n===10?/巨引源区域/:/拉尼亚凯亚/);
+    await shot(stop);
+  }
   await click('[data-stop=galaxy]');await settle(6);
   assert.ok(await p.isHidden('[data-pin=sun] .caption'));
   await click('#tripMeasure');
@@ -343,18 +351,18 @@ try{
   else{await p.mouse.move(width*.4,height*.35);await p.mouse.wheel(0,-385)}
   await wait(800);assert.ok(await level()<5.9);
   await key('KeyR');await wait(700);
-  assert.ok(await p.isHidden('#tripControls'));
+  assert.ok(await p.isVisible('#tripControls')&&await p.isHidden('#tripTitle'));
   assert.equal(await p.innerText('#focus span'),'全景视角');
   if(!mobile){
     await p.mouse.move(width*.51,height*.44);
     for(let i=0;i<6;i++){await p.mouse.wheel(0,315);await wait(90)}
-    await p.waitForSelector('#tripControls:not([hidden])');
+    await p.waitForSelector('body.cosmic #tripControls');
     assert.ok(await level()>1);
     await key('KeyR');await wait(720);
     await key('Digit3');await wait(1250);
     await p.mouse.move(width*.65,height*.48);await p.mouse.wheel(0,345);
     await wait(810);
-    assert.ok(await p.isHidden('#tripControls'),'Earth must pass through the local map before a Galactic zoom');
+    assert.ok(await p.isHidden('#tripTitle'),'Earth must pass through the local map before a Galactic zoom');
     assert.equal(await p.innerText('#focus span'),'地球');
     await p.mouse.wheel(0,-365);await p.mouse.wheel(0,-365);
     await wait(810);

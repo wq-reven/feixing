@@ -168,7 +168,13 @@
     <span class="sub"><b></b><span id="clockMode">此刻</span><span id="zoneLabel"></span><span id="clock"></span></span>
     <span class="date"><time></time><svg class="caret up"><use href="#down"/></svg></span>
   </button>
-  <div class="dock glass" role="group" aria-label="时间控制">
+  <div id="tripControls" class="dock glass" role="group" aria-label="银河之旅">
+    <button class="icon" id="tripPlay" aria-label="从当前视角播放"><svg><use href="#play"/></svg><span>穿行</span></button>
+    <button id="tripPace" title="镜头速度 · 点击切换到半速" aria-label="镜头速度 1 倍，点击切换">1×</button>
+    <div id="tripStops" role="group" aria-label="选择宇宙尺度"></div>
+    <button class="icon" id="tripExit" aria-label="退出银河之旅" title="返回太阳系 (R)" hidden><svg><use href="#x"/></svg></button>
+  </div>
+  <div class="dock glass" id="timeControls" role="group" aria-label="时间控制">
     <button id="restart" class="icon" aria-label="重新开始" title="同步此刻，恢复实时速度和日心全景"><svg><use href="#reset"/></svg></button>
     <i class="separator"></i>
     <button id="slow" class="icon" aria-label="减速" title="减速 (−)"><svg><use href="#slower"/></svg></button>
@@ -176,12 +182,6 @@
     <button id="fast" class="icon" aria-label="加速" title="加速 (+)"><svg><use href="#faster"/></svg></button>
     <i class="separator"></i>
     <button id="rate" title="设置时间流速" aria-expanded="false" aria-controls="rateMenu"><span></span><svg class="caret up"><use href="#down"/></svg></button>
-  </div>
-  <div id="tripControls" class="dock glass" role="group" aria-label="银河之旅" hidden>
-    <button class="icon" id="tripPlay" aria-keyshortcuts="Z"><svg><use href="#play"/></svg></button>
-    <button id="tripPace" title="镜头速度 · 点击切换到半速" aria-label="镜头速度 1 倍，点击切换">1×</button>
-    <div id="tripStops" role="group" aria-label="选择宇宙尺度"></div>
-    <button class="icon" id="tripExit" aria-label="退出银河之旅" title="返回太阳系 (R)"><svg><use href="#x"/></svg></button>
   </div>
   <div class="view">
     <button id="home" class="icon" aria-label="重置视角" title="重置视角 (R)"><svg><use href="#target"/></svg></button>

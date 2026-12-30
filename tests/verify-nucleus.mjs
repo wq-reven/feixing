@@ -102,7 +102,7 @@ try{
     await capture('close');
     assert.equal(await p.evaluate(()=>document.querySelector('#sky').getContext('webgl2').getError()),0);
     await p.keyboard.press('KeyR');await wait(620);
-    assert.ok(await p.isHidden('#tripControls'));
+    assert.ok(await p.isVisible('#tripControls')&&await p.isHidden('#tripTitle'));
     assert.deepEqual(errors,[]);
     console.log(mobile?'phone':'desktop','Sgr A* OK',change/first.length);
     await p.context().close();

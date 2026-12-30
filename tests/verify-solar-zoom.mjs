@@ -55,7 +55,7 @@ try{
     return result;
   };
   const home=async()=>{
-    await p.waitForSelector('#tripControls',{state:'hidden',timeout:60000});
+    await p.waitForSelector('#tripTitle',{state:'hidden',timeout:60000});
     assert.equal(await p.getAttribute('#fly','aria-pressed'),'true','Lost free look');
     return disk();
   };
