@@ -1,0 +1,542 @@
+import * as T from 'three';
+import {AU,AU_KM,RAD} from '../astronomy/orbits.mjs';
+import {galacticFrame} from '../astronomy/frames.mjs';
+import {localGroup} from '../astronomy/local-group.mjs';
+import {virgoCentre} from '../astronomy/galaxy-field.mjs';
+import {bodies} from '../astronomy/bodies.mjs';
+import {skyFocal} from './sky.mjs';
+import {freeCamera,copyFreeCamera,validFreeCamera} from './free-camera.mjs';
+
+const {lerp,smoothstep,clamp}=T.MathUtils;
+export const LY=299792.458*31557600/AU_KM;
+export const solarDiameter=2*bodies[0].km/AU_KM;
+const m31=localGroup[0].pos;
+// Look perpendicular to the Sun–M31 baseline at the widest waypoint,
+// putting both endpoints in the same focal plane.
+const right=m31.clone().normalize().negate();
+const back=new T.Vector3(0,1,0).projectOnPlane(right).normalize();
+const up=new T.Vector3().crossVectors(back,right);
+const broadside=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,back));
+// Eye positions in millions of light years, measured along the three
+// Local Group view axes. Pass M81/M82, M101, M51, NGC 4565, then the Virgo
+// subgroups. The galaxies never move to fit the camera.
+const crossing=new T.CatmullRomCurve3([
+  [-1.24,0,3.1],[-1.65,-.45,6.1],[-4.81,-3.09,10.46],[-4.26,.65,16.1],
+  [-2.65,3.61,22.2],[.58,2.95,27.22],[7.24,1.24,31.8],[14.83,-2.06,35.8],
+  [21.9,-3.28,38.59],[28.25,-3.9,41.14],[31.8,-5.19,44.36],[35.27,-6.13,48.55],
+  [38.45,-5.92,51.85],[41.58,-5.53,55.4],[44.41,-5.25,58.53],[47,-5,61.2]
+].map(([x,y,z])=>right.clone().multiplyScalar(x).addScaledVector(up,y).addScaledVector(back,z).multiplyScalar(1e6)));
+const axisZ=new T.Vector3(0,0,1);
+const galacticNorth=new T.Vector3(0,1,0).applyQuaternion(galacticFrame);
+export const R0=8160*3.26156; // kpc scale of the ESA reconstruction, Sun at (0.5, 0.704).
+export const stages=[
+  ['earth','地球','日地平均距离约 1 AU'],
+  ['solar','太阳系','海王星轨道半径约 30 AU'],
+  ['kuiper','柯伊伯带','距太阳约 30 至 50 AU'],
+  ['oort','奥尔特云','冰质小天体分布示意 · 最远约 1.6 光年'],
+  ['nearby','太阳附近的恒星','最近的恒星比邻星距太阳约 4.2 光年'],
+  ['orion','猎户座旋臂','太阳在英仙臂与人马臂之间'],
+  ['galaxy','银河系','银盘直径约 10 万光年 · 约为太阳直径的 6800 亿倍'],
+  ['local','银河系近邻','距离从太阳量起 · 拖动可换角度观察'],
+  ['group','本星系群','太阳到仙女座星系约 248 万光年 · 约 25 个银盘直径'],
+  ['virgo','室女座星系团','距太阳约 5380 万光年 · 部分暗弱星系为模拟']
+];
+export const lastStop=stages.length-1;
+const localStart=6.55;
+const upper=lastStop+.35;
+// Elapsed seconds, waypoint and incoming/outgoing velocity in stops/sec.
+// Keep a nonzero log-distance velocity across both galactic waypoints.
+// One stop covers less log distance here than on the approach to Orion.
+const journey=[
+  [0,0,.048],[18,1,.07],[22,2,.095],[35,3,.075],[43,4,.052],
+  [66,5,.048],[77,6,.117],[85,7,.106],[100,8,.052],[120,8.75,.030],[129,9,0]
+];
+export const tourDuration=journey.at(-1)[0];
+function levelAt(time){
+  for(let j=1;j<journey.length;j++){
+    const [t1,b,v1]=journey[j];
+    if(time>t1)continue;
+    const [t0,a,v0]=journey[j-1],dt=t1-t0,u=(time-t0)/dt;
+    return lerp(a,b,u*u*(3-2*u))+dt*u*(1-u)*((1-u)*v0-u*v1);
+  }
+  return lastStop;
+}
+function timeAt(level){
+  let low=0,high=tourDuration;
+  for(let k=0;k<28;k++){
+    const mid=(low+high)/2;
+    if(levelAt(mid)<=level)low=mid;else high=mid;
+  }
+  return low;
+}
+const finite=Number.isFinite;
+export function validCosmic(v){
+  if(v==null)return true;
+  return [0,3,-1].includes(v.source)&&[v.start,v.level,v.span,v.x,v.y,v.invF,v.sky,v.turn,v.tilt,v.dx,v.dy].every(finite)&&
+    v.level>=(v.free?.deep?0:v.start)&&v.start>=0&&v.start<3&&v.level<=upper&&v.span>0&&v.sky>0&&v.invF>=0&&
+    Array.isArray(v.q)&&v.q.length===4&&v.q.every(finite)&&Math.abs(Math.hypot(...v.q)-1)<1e-5&&
+    Array.isArray(v.offset)&&v.offset.length===3&&v.offset.every(finite)&&validFreeCamera(v.free);
+}
+
+// A monotone Hermite spline in log distance. Shorter intervals (Neptune
+// to the belt) get their own time on the track without a speed discontinuity.
+export function logSpan(stops,level){
+  const last=stops.length-1,i=Math.min(last-1,Math.floor(level)),u=level-i;
+  const slope=j=>{
+    const a=stops[j]-stops[j-1],b=stops[j+1]-stops[j];
+    return j===0?b:j===last?a:2*a*b/(a+b);
+  };
+  if(u>1)return stops[last]+(u-1)*slope(last);
+  return lerp(stops[i],stops[i+1],u*u*(3-2*u))+
+    u*(1-u)*((1-u)*slope(i)-u*slope(i+1));
+}
+export function cosmicZoom(){
+  const camera=new T.PerspectiveCamera();
+  const tracking=new T.Vector3(),direction=new T.Vector3();
+  const target=new T.Vector3(),arm=new T.Vector3(),angles=new T.Euler(0,0,0,'YXZ');
+  const rotation=new T.Quaternion(),base=new T.Quaternion(),extra=new T.Quaternion();
+  const north=new T.Vector3();
+  const manual=freeCamera(),freeTarget=new T.Vector3(),freeQ=new T.Quaternion();
+  const keys=new Set();
+  const stop=()=>keys.clear();
+  let lastPose=null,joining=null,dolly=false;
+  let view=null,goal=0,playing=false,seeking=false,leaving=false,overshoot=0;
+  let elapsed=0,pace=1,stops,lastWidth=1,lastHeight=1;
+  let frameInterval=1/60,delayed=0;
+  function begin(source,pose,eye,f,w,h,zoom,physicalRatio=null){
+    stop();
+    lastPose=joining=null;
+    const size=Math.min(w,h),span=pose.dist*size/(f*AU)*(physicalRatio??1);
+    const start=source>=0?0:clamp(1+Math.log(span/67)/Math.log(2),1,2.06);
+    view={source,uniform:physicalRatio!==null,measuring:false,start,level:start,span,x:pose.x,y:pose.y,invF:eye.isOrthographicCamera?0:size/f,
+      sky:(pose.skyFocal??skyFocal(w,h,zoom))/size,q:eye.quaternion.toArray(),
+      offset:pose.target.toArray(),turn:0,tilt:0,dx:0,dy:0};
+    stops=scaleStops(w,h,view);
+    playing=seeking=leaving=false;goal=start;overshoot=0;
+  }
+  function reset(){stop();view=stops=lastPose=joining=null;playing=seeking=leaving=dolly=false}
+  const copy=data=>data.free?{...data,free:copyFreeCamera(data.free)}:{...data};
+  function restore(data){
+    reset();
+    if(data&&validCosmic(data)){
+      view=copy(data);goal=data.level;
+      stops=scaleStops(lastWidth,lastHeight,view);
+    }
+  }
+  function guided(instant){
+    stop();
+    if(instant)joining=null;
+    else if(view.free)joining={from:view.free,time:0};
+    delete view.free;
+  }
+  function hold(){
+    goal=view.level;playing=seeking=leaving=dolly=false;
+  }
+  function look(){
+    const s=take();
+    if(s)s.look=!s.look;
+    stop();
+  }
+  function key(code,down){
+    if(!down){keys.delete(code);return}
+    if(code!=='Shift'){
+      const s=take();
+      if(s)s.look=true;
+    }
+    keys.add(code);
+  }
+  function travel(dt){
+    const step=Math.min(dt,.06)*(keys.has('Shift')?3:1),amount=Math.min(lastWidth,lastHeight)*step*.53;
+    const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+    const forward=axis('KeyW','KeyS'),right=axis('KeyD','KeyA'),up=axis('KeyE','KeyQ');
+    if(forward)wheel(Math.exp(-forward*step*1.5),false,.5,.5);
+    if(right||up)drag(-right*amount,up*amount,lastWidth,lastHeight,true);
+  }
+  function adopt(focus){
+    hold();joining=null;
+    view.free=manual.adopt(lastPose,focus,lastWidth,lastHeight);
+    view.free.deep=focus.length()>20000*AU;
+  }
+  function take(){
+    if(!view.free&&lastPose){
+      view.free=manual.capture(lastPose,lastWidth,lastHeight);
+      // Orthographic entry is represented by a distant perspective eye.
+      // Use a finite lens while retaining its exact focal-plane scale.
+      if(view.free.lens>16)view.free.lens=2.4;
+      joining=null;
+    }
+    if(playing||seeking||dolly)hold();
+    return view.free;
+  }
+  function seek(n,instant=false){
+    dolly=false;
+    guided(instant);
+    playing=leaving=false;
+    goal=clamp(n,view.start,upper);
+    if(instant)view.level=goal;
+    seeking=goal!==view.level;
+  }
+  function toggle(){
+    if(!view)return;
+    if(dolly){hold();return}
+    if(view.free?.core&&lastPose?.coreDistance<30000){flyTo(100000*LY);return}
+    goal=view.level;playing=!(playing||seeking);seeking=leaving=false;
+    if(playing){
+      guided(false);elapsed=timeAt(view.level);
+      frameInterval=1/60;delayed=0;
+    }
+  }
+  function anchor(u,v,hit){
+    const s=take();
+    if(s){
+      // Keep the subpixel centre while the pointer stays on the same
+      // marker, including the gap between the label and the resolved disc.
+      if(s.solar&&s.sunU===u&&s.sunV===v&&(!hit||hit.solar&&hit.centre&&!hit.sunSpan))return;
+      const current=scaleAt(view.level);
+      manual.anchor(s,Math.exp(current),lastWidth,lastHeight,u,v,hit?.skyOnly?null:hit);
+      s.skyOnly=!!hit?.skyOnly;
+      s.lockU=u;s.lockV=v;
+      if(s.skyOnly){
+        s.ice=0;s.solar=s.core=false;
+        return;
+      }
+      s.solar=!!hit?.solar;
+      s.sunU=s.solar&&hit.centre?u:null;
+      s.sunV=s.solar&&hit.centre?v:null;
+      if(hit){
+        s.core=!!hit.core;
+        if(hit.galaxy){
+          s.galaxy=hit.galaxy;
+          s.outerLevel=Math.max(view.level,s.outerLevel||0,7);
+        }else if(hit.core||hit.solar||hit.ice){
+          delete s.galaxy;delete s.outerLevel;
+        }
+        s.ice=hit.ice||0;
+        s.iceIndex=hit.iceIndex;
+        s.deep=!s.solar&&(!!s.ice||hit.point.length()>20000*AU||view.level<view.start);
+        if(s.solar&&(hit.sunSpan||Math.abs(s.ratio-1)>.00001||view.level<view.start)){
+          // The nominal field may still be measured at a different star.
+          // Rebase both ends of the pending gesture to the Sun's depth,
+          // keeping the eye, pixel ray and unconsumed travel intact.
+          const travel=scaleAt(goal)-current+(leaving?overshoot:0);
+          if(hit.sunSpan){
+            view.source=0;
+            view.offset=[0,0,0];
+            view.span=hit.sunSpan;
+            stops[0]=Math.log(view.span);
+          }
+          const actual=current+Math.log(s.ratio);
+          view.level=levelFor(actual);
+          const distance=scaleAt(view.level);
+          s.ratio=Math.exp(actual-distance);
+          const wanted=distance+travel;
+          goal=levelFor(wanted);
+          leaving=wanted<scaleAt(view.start);
+          overshoot=leaving?wanted-scaleAt(view.start):0;
+        }
+      }
+    }
+  }
+  function levelFor(logValue){
+    let lo=view.free?.deep?0:view.start,hi=upper;
+    if(logValue<=scaleAt(lo))return lo;
+    if(logValue>=scaleAt(hi))return hi;
+    for(let i=0;i<42;i++){
+      const mid=(lo+hi)/2;
+      if(scaleAt(mid)<logValue)lo=mid;else hi=mid;
+    }
+    return (lo+hi)/2;
+  }
+  function focusCore(point,q,span){
+    hold();joining=null;
+    view.free={q:q.toArray(),point:point.toArray(),x:.5,y:.485,u:.5,v:.485,
+      lens:1.9,sky:1.9,ratio:1,core:true,deep:true};
+    goal=view.level=levelFor(Math.log(span));
+  }
+  function focusGalaxy(member){
+    hold();joining=null;
+    const portrait=lastWidth<lastHeight;
+    const point=member.pos.clone().multiplyScalar(LY*AU).applyQuaternion(galacticFrame);
+    const lens=Math.max(lastWidth*.94,lastHeight*1.08)/Math.min(lastWidth,lastHeight);
+    // A three-quarter view of the body in its own frame. Free rotation,
+    // pointer zoom and view history use the same camera as the wider map.
+    const [inclination,roll,extent]={
+      m31:[1.15,-.31,1.70],m33:[.64,.37,2.31],lmc:[.43,.38,2.38],smc:[.25,-.36,2.38]
+    }[member.id];
+    const q=galacticFrame.clone().multiply(member.rotation)
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(Math.PI+inclination,0,roll+(portrait?1.57:0),'XYZ')));
+    view.free={q:q.toArray(),point:point.toArray(),x:.5,y:.48,u:.5,v:.48,
+      lens,sky:lens,ratio:1,deep:true,galaxy:member.id,outerLevel:7};
+    goal=view.level=levelFor(Math.log(extent*member.radius*LY*(portrait?1.13:1)));
+  }
+  function focusIce({point,ice,iceIndex}){
+    hold();joining=null;
+    const radial=point.clone().normalize();
+    const tangent=new T.Vector3().crossVectors(radial,axisZ).normalize();
+    const back=tangent.addScaledVector(radial,-.32).normalize();
+    const right=radial.projectOnPlane(back).normalize();
+    const up=new T.Vector3().crossVectors(back,right);
+    const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,back));
+    q.multiply(new T.Quaternion().setFromAxisAngle(axisZ,.56));
+    view.free={q:q.toArray(),point:point.toArray(),x:.5,y:.47,u:.5,v:.47,
+      lens:1.45,sky:1.45,ratio:1,ice,iceIndex,deep:true};
+    goal=view.level=levelFor(Math.log(3.8*ice/AU));
+  }
+  function flyTo(span){
+    hold();dolly=true;
+    goal=levelFor(Math.log(span/view.free.ratio));
+  }
+  function wheel(factor,decade=false,u,v,hit){
+    // A gesture takes over at the current camera, even midway through a
+    // multi-stop jump. Subsequent wheel events accumulate their full travel.
+    if(playing||seeking||dolly)goal=view.level;
+    playing=seeking=dolly=false;
+    // Solve for physical scale, not a fraction of the next named waypoint.
+    // A 2:1 pinch doubles the field at 1 AU, 100 ly and 100,000 ly alike.
+    if(!stops)return;
+    if(u!==undefined)anchor(u,v,hit);
+    else take();
+    let wanted=scaleAt(goal)+(leaving?overshoot:0)+Math.log(factor);
+    if(view.free?.core)wanted=Math.max(wanted,Math.log(.31/(view.free.lens*view.free.ratio)));
+    if(view.free?.skyOnly&&factor<1){
+      wanted=Math.max(wanted,scaleAt(view.level)+Math.log((view.free.scope||1)/64));
+    }
+    if(view.free?.ice&&factor<1){
+      const s=view.free;
+      wanted=Math.max(wanted,Math.min(scaleAt(view.level),Math.log(2.35*s.ice/(s.lens*s.ratio*AU))));
+    }
+    leaving=!view.free?.deep&&!decade&&wanted<scaleAt(view.start);
+    // Keep wheel travel received while the camera is still easing back to
+    // the local system. A reversed gesture first cancels that travel.
+    overshoot=leaving?wanted-scaleAt(view.start):0;
+    goal=levelFor(wanted);
+  }
+  function scaleStops(w,h,v){
+    lastWidth=w;lastHeight=h;
+    const side=Math.min(w,h),aspect=w/h,compact=w<700&&h>500;
+    const shortPhone=1-smoothstep(h,575,750);
+    const pitch=clamp((aspect<1?.8:.665)+v.tilt,-1.57,1.57);
+    const full=LY*Math.max(139000*side/w,(102000+46000*smoothstep(Math.abs(pitch),.7,1.51))*side/h);
+    const nearby=LY*(aspect<1?Math.max(352000+74000*shortPhone,(compact?655000:585000)*aspect):
+      Math.max(298000,398000/aspect));
+    const group=LY*Math.max(1200000,side/Math.max(w,h)*(aspect<1?4560000+1650000*shortPhone:3680000));
+    const virgo=LY*(aspect<1?16300000:15300000);
+    return [v.source>=0?v.span:2.4,67,134,252000,26*LY,18100*LY,full,nearby,group,virgo].map(Math.log);
+  }
+  function scaleAt(n){
+    if(n<view.start&&view.start>0)return lerp(Math.log(.01),Math.log(view.span),n/view.start);
+    const entry=1-smoothstep(n,view.start,view.start+.64);
+    const correction=view.source>=0?0:Math.log(view.span)-logSpan(stops,view.start);
+    // Open the field slightly ahead of the turn. The remap is monotone
+    // with unit slope at the two named views, including on wide screens.
+    const lead=.16*smoothstep(n,7.13,7.62)*(1-smoothstep(n,7.62,8));
+    return logSpan(stops,n+lead)+entry*correction;
+  }
+  function drag(dx,dy,w,h,pan){
+    const s=take();
+    if(s){
+      s.solar=false;
+      delete s.lockU;delete s.lockV;
+      manual.drag(s,Math.exp(scaleAt(view.level)),w,h,dx,dy,pan);
+      return;
+    }
+    if(pan){
+      view.dx=clamp(view.dx+dx/w,-.4,.4);
+      view.dy=clamp(view.dy+dy/h,-.36,.36);
+    }else{
+      view.turn-=dx*3.35/Math.min(w,h);
+      view.tilt=clamp(view.tilt+dy*3.35/Math.min(w,h),-2.2,1.58);
+    }
+  }
+  // There is no dolly destination on the distant sky. Cancel the physical
+  // displacement with the lens while keeping the chosen pixel stationary.
+  // On reacquiring a body, ease back to normal perspective as it approaches.
+  function skyLensStep(s,travel){
+    const before=s.scope||1;
+    const next=clamp(before*Math.exp(s.skyOnly?travel:-Math.abs(travel)),1,64);
+    const ratio=next/before;
+    s.x=s.u+(s.x-s.u)*ratio;
+    s.y=s.v+(s.y-s.v)*ratio;
+    s.lens*=ratio;s.sky*=ratio;
+    s.scope=next;
+    if(next===1&&travel<0)s.skyOnly=false;
+  }
+  function advance(dt){
+    if(!view)return;
+    if(keys.size)travel(dt);
+    if(joining){
+      joining.time+=dt;
+      if(joining.time>=.85)joining=null;
+    }
+    if(dolly){
+      const current=scaleAt(view.level),gap=scaleAt(goal)-current;
+      const step=Math.min(dt*2.7,Math.abs(gap)*(1-Math.exp(-dt*9)));
+      if(Math.abs(gap)<.001){view.level=goal;dolly=false}
+      else view.level=levelFor(current+step*Math.sign(gap));
+    }else if(playing){
+      // After an isolated missed refresh, avoid a large jump in distance.
+      // Recover the time over several frames. A steady lower refresh rate
+      // still plays at the selected pace. The simulation clock is separate.
+      const step=Math.min(Math.max(1/24,frameInterval*1.65),dt+Math.min(delayed,.09*dt));
+      delayed=clamp(delayed+dt-step,0,.12);
+      frameInterval+=(dt-frameInterval)*.12;
+      elapsed=Math.min(tourDuration,elapsed+step*pace);
+      view.level=goal=levelAt(elapsed);
+      if(elapsed>=tourDuration)playing=false;
+    }else if(!seeking&&view.level!==goal){
+      // The same logarithmic response as local inspection, independent of
+      // waypoint spacing. In particular the two belts are very close in
+      // log scale compared with the long crossing to the nearby stars.
+      const distance=scaleAt(view.level),delta=scaleAt(goal)-distance;
+      const limit=Math.min(.23,8*dt);
+      view.level=Math.abs(delta)<.00006?goal:levelFor(distance+clamp(delta*(1-Math.exp(-14*dt)),-limit,limit));
+      if(view.free?.skyOnly||view.free?.scope>1)skyLensStep(view.free,distance-scaleAt(view.level));
+    }else{
+      const gap=goal-view.level;
+      const step=Math.min((seeking?.45*pace:.98)*dt,Math.abs(gap)*(1-Math.exp(-dt*10)));
+      view.level=Math.abs(gap)<.00012?goal:view.level+Math.sign(gap)*step;
+      if(view.level===goal)seeking=false;
+    }
+    if(leaving&&view.level===view.start){
+      leaving=false;
+      // Reaching a small field elsewhere in space is not an arrival at
+      // the Sun. Never teleport to a planet when examining a distant point.
+      if(view.free&&lastPose?.environmentSpan>Math.max(16,view.span*4))return false;
+      return true;
+    }
+    return false;
+  }
+  function frame(w,h,earth,system){
+    const v=view,n=v.level,size=Math.min(w,h),aspect=w/h;
+    const entry=1-smoothstep(n,v.start,v.start+(v.source>=0?.99:.64));
+    const local=smoothstep(n,1.45,3.7),above=smoothstep(n,3.5,5.9);
+    const overview=smoothstep(n,4.95,6);
+    const q=camera.quaternion,compact=w<700&&h>500;
+    // From Galactic north turn towards Andromeda, with the shorter edge
+    // of a portrait display framing the same structures vertically.
+    const portrait=aspect<1,neighbours=smoothstep(n,6,7);
+    const group=smoothstep(n,7,8);
+    const crossingTime=clamp(n-8,0,1);
+    const pan=smoothstep(n,7.18,7.75)*(1-smoothstep(n,7.75,8));
+    const shortPhone=portrait?1-smoothstep(h,575,750):0;
+    const sweep=smoothstep(n,4.36,6);
+    stops=scaleStops(w,h,v);
+    const full=Math.exp(stops[6]),span=Math.exp(scaleAt(n));
+    const wide=lerp(1,portrait?.72:Math.min(.99,.87*aspect),overview);
+    const field=lerp(wide,portrait?.78-.09*shortPhone:Math.min(.93,.79*aspect),neighbours);
+    const passage=smoothstep(n,2.07,3)*(1-smoothstep(n,4.29,4.79));
+    // A wider lens keeps both large neighbours in view during the turn.
+    const mapLens=Math.max(w*.87,h*1.09)*field*(1-.39*pan);
+    const open=smoothstep(crossingTime,0,.17)*(1-smoothstep(crossingTime,.74,.99));
+    const lens=lerp(lerp(mapLens,Math.max(.62*w,.72*h),open),Math.max(w*.71,h*.81),passage);
+    const invF=lerp(size/lerp(Math.min(w/226,h*1.16)*380,lens,local),v.invF,entry);
+    let f=size/Math.max(.0002,invF),dist=span*AU*f/size;
+
+    // Bend the observer's path around fixed HYG stars, starting just off
+    // Sirius. Key the arc to true Sun-eye range, so an offset pass works
+    // with both wide and portrait lenses, in either direction and on pause.
+    const logRange=Math.log(dist/(AU*LY));
+    const bend=smoothstep(logRange,Math.log(7),Math.log(78));
+    const climb=smoothstep(logRange,Math.log(11),Math.log(69));
+    const join=smoothstep(n,4.16,4.76);
+    // Stay among the stars far enough to see the arm from within. Lift
+    // above the disc only on the last part of the approach to its overview.
+    const cruise=-.132+.25*climb-.081*smoothstep(n,4.05,4.49);
+    const height=lerp(cruise,lerp(.045,portrait?.8:.665,above)+.11*Math.sin(above*Math.PI),smoothstep(n,4.66,5))
+      +neighbours*(portrait?-.135-shortPhone*.04:.145);
+    let pitch=clamp(height+v.tilt,-1.57,1.57);
+    const yaw=lerp(.935-1.25*bend,lerp(-.21,portrait?2.21:1.706,sweep),join)+neighbours*(portrait?-.01:.394);
+    const twist=lerp(0,portrait?.15:-.22,overview)+neighbours*(portrait?-.10:-1.14);
+    // The same Galactic north and l=90° vector as the sky and the orbit
+    // trails. Rotate out of the ecliptic before revealing the disc.
+    const align=smoothstep(n,1.64,3.09);
+    rotation.setFromEuler(angles.set(-pitch,yaw+(align===1?v.turn:0),twist)).premultiply(galacticFrame);
+    if(group>0){
+      const t=crossingTime;
+      const bearing=.89*smoothstep(t,.10,.59)-.18*smoothstep(t,.61,.96);
+      const elevation=.21*smoothstep(t,.025,.22)-.35*smoothstep(t,.20,.54)+.10*smoothstep(t,.68,.98);
+      base.copy(broadside).multiply(extra.setFromEuler(angles.set(-elevation,bearing,portrait?1.49:.15)));
+      base.multiply(extra.setFromEuler(angles.set(-v.tilt,v.turn,0))).premultiply(galacticFrame);
+      rotation.slerp(base,group*group);
+    }
+    if(align===1)q.copy(rotation);
+    else{
+      // Apply steering after the frame interpolation. Letting a manual
+      // turn pick the quaternion hemisphere would flip the view by 180°.
+      q.setFromEuler(angles.set(-clamp((compact?.76:.45)+v.tilt,-1.56,1.56),.74,0));
+      q.slerp(rotation,align);
+      if(v.turn)q.premultiply(extra.setFromAxisAngle(north.set(0,1,0).lerp(galacticNorth,align).normalize(),v.turn));
+    }
+    base.fromArray(v.q);
+    if(v.turn||v.tilt)base.multiply(extra.setFromEuler(angles.set(-v.tilt,v.turn,0)));
+    q.slerp(base,entry);
+
+    let x=lerp(.5,v.x,entry)+overview*(portrait?0:.045)+neighbours*(portrait?.032+.025*shortPhone:-.075);
+    let y=lerp(lerp(compact?.45:.46,compact?.482:.48,local),v.y,entry)
+      +overview*(portrait?.058:-.020)+neighbours*(portrait?-.084-.015*shortPhone:-.04);
+    x=lerp(x,.5,group)+v.dx+(portrait?0:.065)*pan;
+    y=lerp(y,.48,group)+v.dy+(portrait?.078:0)*pan;
+    const isolation=v.source>=0?1-smoothstep(n,.12,.78):0;
+    if(v.source===3)target.copy(earth).multiplyScalar(1-(v.uniform?smoothstep(span,.9,5.4):smoothstep(span,5,60)*smoothstep(n,.2,.88)));
+    else target.fromArray(v.offset).multiplyScalar(entry);
+    // Move the pivot only when both the star and nucleus can fit. The
+    // observer, the marker and all stars move in one common reference frame.
+    const toCentre=smoothstep(span/LY,22000,full*.95/LY);
+    arm.set(0,0,-R0*toCentre);
+    if(group>0)arm.multiplyScalar(1-group).addScaledVector(m31,.5*group*Math.min(1,span/Math.exp(stops[8]))*(1-.10*pan));
+    if(crossingTime>0){
+      const t=crossingTime;
+      crossing.getPoint(t,tracking);
+      direction.set(0,0,1).applyQuaternion(q).applyQuaternion(extra.copy(galacticFrame).invert());
+      tracking.addScaledVector(direction,-dist/(LY*AU));
+      arm.lerp(tracking,smoothstep(t,0,.074)).lerp(virgoCentre,smoothstep(t,.80,1));
+    }
+    arm.multiplyScalar(LY*AU).applyQuaternion(galacticFrame);
+    target.add(arm);
+    const sky=lerp(skyFocal(w,h,1),f,align);
+    let skyLens=lerp(sky,size*v.sky,entry);
+    const s=v.free??joining?.from;
+    const weight=joining?1-smoothstep(joining.time,0,.85):1;
+    if(s){
+      const depth=manual.apply(s,span,w,h,freeTarget,freeQ);
+      q.slerp(freeQ,weight);
+      if(weight===1)target.copy(freeTarget);else target.lerp(freeTarget,weight);
+      dist=lerp(dist,depth,weight);
+      x=lerp(x,s.x,weight);y=lerp(y,s.y,weight);
+      f=lerp(f,s.lens*size,weight);skyLens=lerp(skyLens,s.sky*size,weight);
+      pitch=Math.asin(clamp(north.set(0,0,1).applyQuaternion(q).dot(galacticNorth),-1,1));
+    }
+    camera.position.set(0,0,dist).applyQuaternion(q).add(target).add(system);
+    const here=s?camera.position.distanceTo(system)/AU:0;
+    const environmentSpan=s?lerp(span,Math.max(span,here/(1.08*f/size))*(s.scope||1),weight):span;
+    camera.aspect=aspect;
+    camera.fov=2*Math.atan(h/(2*f))/RAD;
+    camera.near=dist*.0007;
+    camera.far=n<2.25?530+dist:n<4.5?dist*2.5+LY*AU*180000:dist+LY*AU*3150000;
+    if(s)camera.far=Math.max(camera.far,here*AU+(environmentSpan>100*LY?LY*AU*3150000:530));
+    if(s?.ice||s?.scope>1)camera.far=Math.max(camera.far,(here+100000)*AU);
+    const mapLevel=s?.outerLevel?lerp(n,Math.max(n,s.outerLevel),weight):n;
+    if(mapLevel>6.8)camera.far=Math.max(camera.far,(s?here*AU:dist)+LY*AU*245000000);
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.elements[8]=1-2*x;
+    camera.projectionMatrix.elements[9]=2*y-1;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld(true);
+    const icy=s?.ice&&dist<here*AU*.8;
+    lastPose={camera,f,level:n,span,environmentSpan,x,y,dist,mapDist:dist,lens:1,target,isolation,solarCloseup:v.source===0?isolation:0,pitch,
+      mapLevel,galaxyTarget:weight>.5?s?.galaxy:null,
+      sunMarkerWeight:1-smoothstep(mapLevel,localStart-.2,localStart),
+      galaxyLabelWeight:smoothstep(mapLevel,localStart,localStart+.15),
+      iceDetail:!!icy&&dist<18*s.ice*f/size,iceIndex:s?.ice?s.iceIndex:undefined,
+      planetTransition:isolation>0,skyFocal:skyLens,skyWeight:1-smoothstep(Math.log(environmentSpan/LY),Math.log(1.8),Math.log(620)),
+      paths:1-smoothstep(span,151,535),belt:smoothstep(span,59,127)*(1-smoothstep(span,164,630))*Math.min(1,174/span),
+      stage:icy||s?.skyOnly?3:n<.56&&v.source>=0?0:n<1.52?1:n<2.49&&span<960?2:n<3.51?3:n<4.8?4:n<5.51?5:n<localStart?6:mapLevel<7.6?7:mapLevel<8.60?8:9};
+    if(s?.galaxy&&weight>.5)lastPose.stage=mapLevel<7.6?7:mapLevel<8.60?8:9;
+    return lastPose;
+  }
+  return {begin,frame,seek,wheel,drag,advance,reset,toggle,restore,hold,anchor,take,adopt,focusCore,focusIce,focusGalaxy,flyTo,look,key,stop,
+    get returnFactor(){return Math.exp(overshoot)},
+    get pace(){return pace},cyclePace(){pace=pace===1?.5:pace===.5?2:1;return pace},
+    snapshot:()=>view&&copy(view),get current(){return view},get playing(){return playing||seeking||dolly},
+    get moving(){return !!view&&(playing||dolly||leaving||!!joining||view.level!==goal||keys.size>Number(keys.has('Shift')))}};
+}

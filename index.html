@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04070e">
+<meta name="color-scheme" content="dark">
+<title>太阳系 · Solar System</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/ui/style.css">
+<link rel="stylesheet" href="/src/ui/panels.css">
+<link rel="stylesheet" href="/src/ui/exploration.css">
+<link rel="stylesheet" href="/src/ui/calendar.css">
+<link rel="stylesheet" href="/src/ui/galaxy.css">
+</head>
+<body>
+<svg width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+  <symbol id="tuning" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24">
+    <ellipse cx="12" cy="12" rx="11.4" ry="5.6" transform="rotate(-34 12 12)"/>
+    <circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/>
+    <circle cx="19" cy="5" r="2.2" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="tag" viewBox="0 0 24 24">
+    <path d="M3.25 4.9A1.65 1.65 0 0 1 4.9 3.25h7.4l8.5 8.4a1.7 1.7 0 0 1 0 2.4l-6.7 6.7a1.7 1.7 0 0 1-2.4 0l-8.45-8.4Z"/><circle cx="8.15" cy="8.15" r="1.3"/>
+  </symbol>
+  <symbol id="ruler" viewBox="0 0 24 24">
+    <g transform="rotate(-42 12 12)"><rect x="1.5" y="7.5" width="21" height="9" rx="1.5"/><path d="M6 7.6v3.6m4-3.6v2m4-2v3.6m4-3.6v2"/></g>
+  </symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5M3 15v5a1 1 0 0 0 1 1h5m6 0h5a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="collapse" viewBox="0 0 24 24"><path d="M8 3v5H3m13-5v5h5M8 21v-5H3m13 5v-5h5"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3.3 10.35a9 9 0 1 1 1.4 6.9M3 4.8v5.9h5.8"/></symbol>
+  <symbol id="slower" viewBox="0 0 24 24"><path d="m11 6-6 6 6 6m8-12-6 6 6 6"/></symbol>
+  <symbol id="faster" viewBox="0 0 24 24"><path d="m13 6 6 6-6 6M5 6l6 6-6 6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 5.3q0-1.6 1.46-.76L20 11.19q1.4.81 0 1.62L8.46 19.46Q7 20.3 7 18.7Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5.8" y="4.5" width="4.3" height="15" rx="1.4"/><rect x="13.9" y="4.5" width="4.3" height="15" rx="1.4"/></g></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.7"/><path d="m17.2 6.8-3 7.4-7.4 3 3-7.4Z"/><path d="m9.8 9.8 4.4 4.4 3-7.4Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="asteroids" viewBox="0 0 24 24"><path d="m3 11 4-5 6 1 3 5-2 6-6 1-5-4Z"/><path d="m7 6 2 5-6 4m13-3-7-1 5 7" opacity=".6"/><circle cx="19" cy="5" r="2"/><circle cx="20" cy="17" r="1.2"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M6.2 18.5a4.7 4.7 0 0 1-.4-9.4 6.5 6.5 0 0 1 12.4 1.5 4 4 0 0 1-.2 7.9z"/></symbol>
+  <symbol id="sync" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14.8-3L20 10m0-5v5h-5m5 3a8 8 0 0 1-14.8 3L4 14m0 5v-5h5"/></symbol>
+  <symbol id="lens" viewBox="0 0 24 24"><path d="M20 3.5h-3.7M4 3.5h3.7M3 4.5v3.7m18-3.7v3.7M20 20.5h-3.7M4 20.5h3.7M3 19.5v-3.7m18 3.7v-3.7"/><circle cx="12" cy="12" r="4.6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M4 12.5 10 18 20 6"/></symbol>
+  <symbol id="arrowBack" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.6L5 21Z"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></symbol>
+  <symbol id="diameter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="m3 21 18-18"/></symbol>
+  <symbol id="spin" viewBox="0 0 24 24"><path d="m16 2-8 20m-.5-10L4 9l4-2.3M5 9c2.4-1.1 7-1 11 .2s6 3 5.5 4.9c-.6 2.4-6 2.8-12.1 1.1-3.4-.9-6-2.2-7-3.7"/></symbol>
+  <symbol id="cluster" viewBox="0 0 24 24"><circle cx="8" cy="14.5" r="5.3"/><circle cx="17" cy="6" r="3"/><circle cx="19" cy="17" r="1.7"/></symbol>
+  <symbol id="scaleDisplay" viewBox="0 0 28 28"><circle cx="9" cy="14" r="6"/><circle cx="22" cy="14" r="3.5"/></symbol>
+  <symbol id="scaleDiameter" viewBox="0 0 28 28"><circle cx="10" cy="14" r="7"/><path d="M3 4h14M3 24h14M10 4v20" opacity=".55"/><circle cx="23" cy="14" r="2"/></symbol>
+  <symbol id="scaleOrbit" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11"/><circle cx="14" cy="14" r="6"/><circle cx="14" cy="14" r="1" fill="currentColor"/><circle cx="23" cy="8" r="2" fill="currentColor"/></symbol>
+  <symbol id="spiral" viewBox="0 0 24 24"><path d="M3 16c.7-6 2.6-11 5.6-10s2.9 10.7.2 12.2C6 20 4 14.7 8.6 10c4.4-4.4 7.5-2.6 7.3 1.6-.2 4-2.7 6.3-3.7 3.5C11.3 12 16.7 6.4 21 7"/><circle cx="21" cy="7" r="1.5" fill="currentColor"/></symbol>
+</defs>
+</svg>
+<main id="stage" aria-label="三维太阳系">
+  <canvas id="sky" aria-label="左键旋转，右键平移，滚轮朝指针缩放，V 切换自由视角，R 复位"></canvas>
+  <div id="labels"></div>
+  <div id="galaxyPins" hidden></div>
+  <div id="weatherPin" aria-hidden="true" hidden></div>
+  <div id="marsReference" hidden aria-hidden="true"><span>火星直径参考</span></div>
+</main>
+<div id="shade"></div>
+<dialog id="proximaView" aria-label="比邻星 · 三体模拟">
+  <div id="proximaFlight"><span role="status" hidden></span><button type="button" aria-label="返回星图" title="返回星图 (Esc)"><svg><use href="#arrowBack"/></svg></button></div>
+</dialog>
+<div id="earthZoom" role="group" aria-label="地球地表缩放" class="glass" hidden>
+  <button id="tileSwitch" aria-label="VersaTiles 在线地表" aria-pressed="true" title="切换本地或在线地表">
+    <i></i><span><b id="tileSource">VersaTiles</b><small>放大后加载</small></span>
+  </button>
+  <i class="separator"></i>
+  <button id="earthOut" aria-label="缩小地球" title="缩小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button id="earthReset" title="返回地球全貌" aria-label="返回地球全貌">1×</button>
+  <button id="earthIn" aria-label="放大地球" title="放大选中位置或视野中心"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+</div>
+<div id="tileCredit" hidden>
+  <span id="earthCredit">
+  <a href="https://versatiles.org/sources/" target="_blank" rel="noopener noreferrer">VersaTiles sources</a> · Copernicus Sentinel-2 / NASA ·
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+  </span>
+  <span id="moonCredit" hidden><a href="https://trek.nasa.gov/moon/" target="_blank" rel="noopener noreferrer">Moon Trek</a> · NASA/GSFC/Arizona State University · LROC WAC</span>
+</div>
+<div id="distanceGuide" hidden>
+  <button id="inner" class="glass" type="button"><svg aria-hidden="true"><use href="#lens"/></svg><span>放大内行星</span></button>
+  <div title="画面平面上的日心距离比例尺"><i></i><span></span></div>
+</div>
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 54 54" fill="none" aria-hidden="true">
+      <g transform="rotate(-34 27 27)">
+        <ellipse cx="27" cy="27" rx="28" ry="11.8" stroke="currentColor" stroke-width="1.5"/>
+        <circle cx="27" cy="27" r="18.8" stroke="currentColor" stroke-width="1.1" opacity=".6"/>
+        <circle cx="27" cy="27" r="9" fill="currentColor"/>
+        <circle cx="41.9" cy="17" r="3.3" fill="currentColor" stroke="#080b11" stroke-width="1.4"/>
+        <circle cx="7.5" cy="35.3" r="2" fill="currentColor"/>
+      </g>
+    </svg>
+  </div>
+  <div class="frames switch glass" role="group" aria-label="观察视角">
+    <button id="galactic" aria-pressed="false" title="跟随太阳系沿银河系前进 (G)"><svg><use href="#spiral"/></svg><span>银河视角</span></button>
+    <button id="heliocentric" aria-pressed="true" title="以太阳为中心查看行星轨道 (G)"><svg><use href="#orbit"/></svg><span>日心视角</span></button>
+  </div>
+  <div id="tripTitle" hidden><strong></strong><small></small></div>
+  <nav aria-label="画面设置">
+    <button id="orbits" aria-label="轨迹" title="显示或隐藏轨迹 (O)" aria-pressed="true"><svg><use href="#orbit"/></svg><span>轨迹</span></button>
+    <button id="names" aria-label="标注" title="显示或隐藏标注 (L)" aria-pressed="true"><svg><use href="#tag"/></svg><span>标注</span></button>
+    <button id="tripMeasure" class="icon" hidden aria-label="标尺与距离" title="显示或隐藏标尺与距离" aria-pressed="false"><svg><use href="#ruler"/></svg></button>
+    <button id="scale" aria-label="切换比例" title="切换比例" aria-expanded="false" aria-controls="scaleMenu"><svg><use href="#ruler"/></svg><span>展示比例</span><svg class="caret"><use href="#down"/></svg></button>
+    <button id="quality" aria-label="画质设置" title="画质设置" aria-expanded="false" aria-controls="qualityMenu"><svg><use href="#tuning"/></svg><span>画质</span></button>
+    <i class="separator"></i>
+    <button id="info" class="icon" aria-label="使用说明与数据来源" title="使用说明与数据来源"><svg><use href="#help"/></svg></button>
+    <button id="full" class="icon" aria-label="全屏" title="全屏 (F)"><svg><use href="#expand"/></svg></button>
+  </nav>
+</header>
+<aside id="outerInfo" hidden><strong>柯伊伯带</strong><span>30 – 50 AU · 冰质小天体分布示意</span></aside>
+<div id="detailPanel">
+  <button id="panelToggle" type="button" hidden aria-controls="details" aria-expanded="true" aria-keyshortcuts="H" title="收起资料 (H)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16"/><path d="m16 9-3 3 3 3"/></svg><span>收起资料</span>
+  </button>
+  <section id="details" hidden aria-live="polite">
+    <button class="back" id="back"><svg><use href="#arrowBack"/></svg>返回全景</button>
+    <div class="detailTitle">
+      <div class="heading"><h2></h2><span lang="en"></span></div>
+      <div class="detailLinks">
+        <button id="satView" aria-pressed="false" hidden><svg><use href="#orbit"/></svg><span>卫星全景</span></button>
+        <button id="moonClose" type="button" hidden title="近看月球 (N)" aria-keyshortcuts="N"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>月球特写</button>
+      </div>
+    </div>
+    <dl></dl>
+    <select id="satellitePicker" aria-label="选择卫星特写" hidden></select>
+    <section id="pointWeather" aria-label="选中位置的天气" hidden>
+      <div class="pointHeader">
+        <svg aria-hidden="true"><use href="#target"/></svg><span id="coordinates"></span>
+        <button class="icon" id="clearWeather" title="返回地球资料" aria-label="关闭地点天气"><svg><use href="#x"/></svg></button>
+      </div>
+      <div id="weatherNote" role="status"></div>
+      <div id="conditions" hidden>
+        <div class="temperature"><strong id="airTemp"></strong><span id="condition"></span></div>
+        <div class="readings">
+          <span>云量<b id="cover"></b></span>
+          <span>降水<b id="rain"></b></span>
+          <span>风速<b id="wind"></b></span>
+        </div>
+        <div class="pointSource"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> <span id="forecastStamp"></span></div>
+      </div>
+    </section>
+    <div class="switch study glass" role="group" aria-label="近景模式" hidden>
+      <button id="normal"></button><button id="daySide" hidden aria-pressed="false" title="转到向阳面观察云层">向阳面</button><button id="alternate"></button>
+      <button id="backlight" title="从行星夜面看太阳 (B)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19h20M3 15h2m14 0h2M12 4v2m-7 1 1.5 1.5M19 7l-1.5 1.5M7 15a5 5 0 0 1 10 0Z"/></svg>逆光</button>
+      <button id="specialStudy" hidden></button>
+    </div>
+    <div id="weatherBar" hidden>
+      <div class="cloudLine">
+        <button id="cloudSwitch" title="显示或隐藏卫星云图 (C)" aria-keyshortcuts="C" aria-pressed="true"><svg><use href="#cloud"/></svg>卫星云图<i></i></button>
+        <div id="cloudInfo"><span id="cloudStatus"></span><span id="cloudStamp"></span></div>
+        <button class="icon" id="refreshWeather" title="检查云图和地点天气更新" aria-label="刷新天气"><svg><use href="#sync"/></svg></button>
+      </div>
+      <div id="weatherHint">点选地表查天气，点 ＋ 放大该处</div>
+    </div>
+  </section>
+</div>
+<footer>
+  <button id="calendar" title="更改模拟日期和时间" aria-expanded="false" aria-controls="calendarMenu">
+    <span class="sub"><b></b><span id="clockMode">此刻</span><span id="zoneLabel"></span><span id="clock"></span></span>
+    <span class="date"><time></time><svg class="caret up"><use href="#down"/></svg></span>
+  </button>
+  <div class="dock glass" role="group" aria-label="时间控制">
+    <button id="restart" class="icon" aria-label="重新开始" title="同步此刻，恢复实时速度和日心全景"><svg><use href="#reset"/></svg></button>
+    <i class="separator"></i>
+    <button id="slow" class="icon" aria-label="减速" title="减速 (−)"><svg><use href="#slower"/></svg></button>
+    <button id="toggle" class="icon" aria-label="暂停" title="暂停 (空格)"><svg><use href="#pause"/></svg></button>
+    <button id="fast" class="icon" aria-label="加速" title="加速 (+)"><svg><use href="#faster"/></svg></button>
+    <i class="separator"></i>
+    <button id="rate" title="设置时间流速" aria-expanded="false" aria-controls="rateMenu"><span></span><svg class="caret up"><use href="#down"/></svg></button>
+  </div>
+  <div id="tripControls" class="dock glass" role="group" aria-label="银河之旅" hidden>
+    <button class="icon" id="tripPlay" aria-keyshortcuts="Z"><svg><use href="#play"/></svg></button>
+    <button id="tripPace" title="镜头速度 · 点击切换到半速" aria-label="镜头速度 1 倍，点击切换">1×</button>
+    <div id="tripStops" role="group" aria-label="选择宇宙尺度"></div>
+    <button class="icon" id="tripExit" aria-label="退出银河之旅" title="返回太阳系 (R)"><svg><use href="#x"/></svg></button>
+  </div>
+  <div class="view">
+    <button id="home" class="icon" aria-label="重置视角" title="重置视角 (R)"><svg><use href="#target"/></svg></button>
+    <button id="fly" aria-label="自由视角" aria-pressed="false" aria-keyshortcuts="V" title="自由视角 (V) · 左键环顾，右键平移，WASD 移动，Q/E 下降和上升"><svg><use href="#compass"/></svg><span>自由视角</span></button>
+    <i class="separator"></i>
+    <button id="focus" aria-expanded="false" aria-controls="focusMenu" title="选择观察目标"><svg><use href="#lens"/></svg><span>全景视角</span><svg class="caret up"><use href="#down"/></svg></button>
+  </div>
+</footer>
+<div id="flyHint" class="glass" role="status" hidden>
+  <span class="desktopHint">左键环顾　右键平移　<kbd>WASD</kbd> 移动　<kbd>Q</kbd> 降　<kbd>E</kbd> 升　<kbd>V</kbd> 原地退出　<kbd>R</kbd> 全景</span>
+  <span class="touchHint">单指环顾 · 双指平移或缩放 · 再点指南针原地退出</span>
+</div>
+<section class="popup glass" id="scaleMenu" aria-label="比例设置" hidden></section>
+<section class="popup glass" id="qualityMenu" aria-label="画质设置" hidden></section>
+<div id="qualityStatus" role="status" hidden></div>
+<section class="popup glass" id="rateMenu" aria-label="设置时间流速" hidden></section>
+<section class="popup glass" id="focusMenu" aria-label="观察目标" hidden>
+  <div class="modeTabs">
+    <button id="targetsTab" aria-controls="focusList" aria-expanded="true">观察目标</button>
+    <button id="exploreTab" aria-controls="exploreList" aria-expanded="false"><svg><use href="#compass"/></svg>探索模式</button>
+  </div>
+  <div id="focusList"></div>
+  <div id="exploreList" hidden>
+    <button data-mode="galaxy"><svg><use href="#spiral"/></svg><span>从地球到银河系</span><kbd>Z</kbd></button>
+    <button data-mode="blackhole"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><ellipse cx="12" cy="12" rx="11" ry="2.6" transform="rotate(-18 12 12)"/></svg>银心黑洞 · 人马座 A*</button>
+    <button data-mode="proxima"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="3.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="14" cy="17" r="3.8"/><path d="M3 16c-2-5 3-10 9-12m8 7c2 5-3 10-10 9"/></svg>比邻星 · 三体模拟</button>
+    <button data-mode="cinema"><svg><use href="#play"/></svg>电影运镜<kbd>T</kbd></button>
+    <button data-mode="immersive"><svg><use href="#expand"/></svg>沉浸模式<kbd>I</kbd></button>
+    <button data-mode="storm"><svg><use href="#spiral"/></svg>跟随大红斑<kbd>J</kbd></button>
+  </div>
+  <div class="viewTools" role="group" aria-label="视角历史和收藏">
+    <button id="previousView" aria-label="上一个视角" aria-keyshortcuts="[" title="上一个视角 ( [ )" disabled><svg><use href="#arrowBack"/></svg></button>
+    <button id="nextView" aria-label="下一个视角" aria-keyshortcuts="]" title="下一个视角 ( ] )" disabled><svg><use href="#arrowBack"/></svg></button>
+    <button id="bookmarks" aria-haspopup="dialog" aria-controls="savedViews"><svg><use href="#bookmark"/></svg>视角收藏</button>
+  </div>
+</section>
+<section id="experience" hidden aria-label="探索模式">
+  <div id="lookPad"></div>
+  <div id="cut"></div>
+  <div id="modeCaption"><span></span><strong></strong></div>
+  <button id="leaveMode" class="glass" title="退出探索 (Esc)" aria-label="退出探索"><svg><use href="#x"/></svg>退出</button>
+  <div id="modeTools">
+    <div id="transport" class="glass">
+      <button id="priorShot" aria-label="上一镜"><svg><use href="#slower"/></svg></button>
+      <button id="modePause" aria-label="暂停"><svg><use href="#pause"/></svg></button>
+      <button id="nextShot" aria-label="下一镜"><svg><use href="#faster"/></svg></button>
+    </div>
+    <div id="shotProgress"><i></i></div>
+  </div>
+</section>
+<form class="popup glass" id="calendarMenu" hidden>
+  <div class="calendarTop"><label for="when">模拟时间</label><select id="zone" aria-label="时区">
+    <option value="8">北京时间 UTC+8</option><option value="0">世界时 UTC</option>
+  </select></div>
+  <input id="when" type="date" min="1000-01-01" max="2999-12-31" required>
+  <div class="clockRow">
+    <input id="whenClock" type="time" step="1" required aria-label="时分秒">
+    <button type="button" id="midnight" title="设为所选日期的零点">零点</button>
+  </div>
+  <div id="phasePreview">
+    <svg id="phaseDisk" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path/></svg>
+    <section><strong id="phaseName"></strong><small id="phaseStats"></small></section>
+  </div>
+  <p id="timeSource"></p>
+  <div id="solarSeparation"><span></span><strong></strong></div>
+  <div class="dateActions"><button type="button" id="today" title="同步电脑当前时间，并按真实速度播放">此刻</button><button type="submit" class="primary">前往</button></div>
+</form>
+<dialog id="savedViews" class="glass" aria-labelledby="savedTitle">
+  <div class="dialogTitle"><h2 id="savedTitle">视角收藏</h2><button id="closeViews" class="icon" aria-label="关闭收藏"><svg><use href="#x"/></svg></button></div>
+  <p>保存在本机浏览器，打开时暂停在收藏的模拟时刻。</p>
+  <form id="saveView">
+    <input id="viewName" maxlength="40" aria-label="视角名称" placeholder="给当前视角取名" autocomplete="off">
+    <button class="primary" type="submit"><svg><use href="#bookmark"/></svg>收藏</button>
+  </form>
+  <div id="viewStatus" role="status"></div>
+  <div id="savedList"></div>
+</dialog>
+<dialog id="guide" class="glass">
+  <div class="dialogTitle"><h2>探索太阳系</h2><button id="close" class="icon" aria-label="关闭"><svg><use href="#x"/></svg></button></div>
+  <p>用滚轮向鼠标所指的位置缩放。左键拖动旋转，右键、中键或按住 Shift 拖动可平移。触屏上用双指平移或捏合缩放。点选天体或名称可近看，按 R 或 Esc 返回全景。</p>
+  <p>点击右下角的指南针或按 V 进入自由视角。左键拖动可原地环顾，W / S 前进和后退，A / D 左右移动，Q / E 下降和上升，按住 Shift 加速。再点指南针或按 V 会停在当前位置，保留朝向和缩放，恢复正常拖动旋转。</p>
+  <p>打开右下角的视角菜单，用底部箭头后退或前进，也可以按 [ 和 ]。在“视角收藏”中保存当前位置、朝向、比例和模拟时间，刷新后可再次打开。</p>
+  <h3>探索模式</h3>
+  <p>按 0 等太阳特写停稳，再按 Z 从太阳出发。其他视角按 Z 从地球出发。再次按 Z 可以暂停或继续。播放键旁的倍率只控制镜头，底部十个刻度可选目的地。滚轮和双指捏合能随时接管缩放。按 O 切换轨迹，L 切换标注，R 回全景。</p>
+  <p>自由探索时，滚轮沿指针方向移动，触屏以双指中点为准。左键拖动旋转，右键拖动平移。双击星图可选取新的旋转中心。手动跨越尺度时保留当前朝向。按 V 可切换原地转头，W/S 前后移动，A/D 左右平移，Q/E 下降或上升。点底部站点可切回预设构图。</p>
+  <p>在<a href="?view=galaxy">银河全景</a>对准银心放大，或点「银心 ›」穿过核星团，靠近<a href="?view=blackhole">人马座 A*</a>。拖动可从侧面或上方观察弯曲光带。近景按 Z 可拉远，滚轮能随时接管。</p>
+  <p>黑洞采用约 400 万太阳质量和非旋转时空的光线追踪近似。明亮的吸积盘、方向、流速以及周围恒星的分布为艺术模拟。可对照<a href="https://eso.org/public/images/eso2208-eht-mwh/" target="_blank" rel="noopener">事件视界望远镜的观测图像</a>和<a href="https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/" target="_blank" rel="noopener">NASA 吸积盘可视化</a>。</p>
+  <p><a href="?explore=sun">从太阳出发</a> · <a href="?explore=galaxy">从地球出发</a> · <a href="?explore=stars">穿过附近恒星</a> · <a href="?view=oort">奥尔特云</a> · <a href="?view=nearby">近邻恒星</a> · <a href="?view=orion">猎户座旋臂</a> · <a href="?view=galaxy">完整银河系</a> · <a href="?view=local">银河系近邻</a> · <a href="?view=group">本星系群</a> · <a href="?view=virgo">室女座星系团</a></p>
+  <p><a href="?explore=group">从银河系近邻出发</a>，或<a href="?explore=virgo">从本星系群飞往室女座星系团</a>。在星系旁的名称上滚动可拉近观察。也可直接转动查看<a href="?view=m31">仙女座星系</a>、<a href="?view=m33">三角座星系</a>、<a href="?view=lmc">大麦哲伦星云</a>和<a href="?view=smc">小麦哲伦星云</a>。</p>
+  <p>飞行和暂停时都能看到附近恒星的名称。按 L 或点「标注」可隐藏或显示星名。标尺默认收起，点右上角的直尺图标可查看距离、标尺和十倍缩放按钮。恒星旁的光年数从太阳量起，光晕和运动拖影是镜头效果。</p>
+  <p>在<a href="?view=nearby">附近恒星</a>中对准比邻星光点或星名向前滚动，或以它为中心张开双指，三颗恒星会逐渐分开。反向缩放可沿原路退回星图，继续拉远可看全银河系。也可以直接点星名<a href="?explore=proxima">飞入三体模拟</a>。</p>
+  <p>三体全景中的金色光点是太阳。对准它放大或点「太阳」可飞回太阳系，按 G 可转向太阳。这段虚构模拟与太阳系共用日期、时间流速和暂停状态。想看到明显的轨道运动，可将流速调至「3 天 / 秒」。</p>
+  <p>从太阳或地球出发时，行星半径和轨道使用统一的物理单位。从原有全景拉远时，压缩的轨道会在柯伊伯带附近还原。左下角的「拉远 10 倍」可将焦点平面上的视野宽度扩大十倍，抵达边界时停下。太阳直径约 139 万公里，银河系银盘直径约 10 万光年，相差约 6,800 亿倍。</p>
+  <p>太阳在猎户座旋臂附近，距银心约 2.66 万光年。金色光点仅用于定位，进入银河系近邻时淡出。星点、亮度和尘带经过可视化处理。<a href="https://science.nasa.gov/solar-system/oort-cloud/facts/" target="_blank" rel="noopener">奥尔特云</a>的范围与形状尚无直接观测确认。</p>
+  <p>星系中心按银经、银纬和日心距离定位，星系外形由程序模拟。日心距离取自<a href="https://arxiv.org/abs/1903.08096" target="_blank" rel="noopener">大麦哲伦星云</a>、<a href="https://arxiv.org/abs/2010.08754" target="_blank" rel="noopener">小麦哲伦星云</a>、<a href="https://arxiv.org/abs/2107.08029" target="_blank" rel="noopener">仙女座星系</a>和<a href="https://arxiv.org/abs/2304.00037" target="_blank" rel="noopener">三角座星系</a>的测距研究。本星系群只展示部分成员。在本星系群打开标尺和轨迹，太阳到仙女座星系中心的虚线每格代表 10 万光年。</p>
+  <p>四座主要近邻星系的气体和尘带分布参考 ESA/NASA/JPL-Caltech、CSIRO、NANTEN2、GBT、WSRT、VLA、IRAM 与 C. Clark (STScI) 的红外及射电合成图。恒星形成区参考 NASA/Swift、S. Immler、E. Grand 与 M. Siegel 的紫外拼图。三维厚度、星点、颜色与明暗为模拟。</p>
+  <p>河外星系位置取自 <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">A. Pace 的 LVDB</a> 和 <a href="https://arxiv.org/abs/2309.05701" target="_blank" rel="noopener">Ohlson 等的 50MGC</a>。远景放大了小星系的视直径。沿视线的部分深度和 2,560 个暗弱伴星系为模拟，标示距离按星表估算。室女座星系团的主集中区距太阳约 5,380 万光年。</p>
+  <p>银河外观是基于观测的三维重建。银盘分布纹理改编自 <a href="https://www.esa.int/media/the-best-milky-way-map-by-gaia" target="_blank" rel="noopener">ESA/Gaia/DPAC, Stefan Payne-Wardenaar</a> 的示意图，缩放、压缩并用于体积渲染，改编图沿用 <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener">CC BY-SA 3.0 IGO</a>。邻近恒星取自 <a href="https://github.com/astronexus/HYG-Database" target="_blank" rel="noopener">David Nash / HYG v4.1</a>，提取 85 秒差距以内的位置、绝对星等及色指数并转换坐标，数据沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>。更远的星群、尘埃和河外光点由程序模拟。</p>
+  <p>点右下角的天体名称，切到“探索模式”。按 T 播放八段自动运镜，空格暂停或继续，左右方向键切镜头。按 I 可在普通视角隐藏界面并继续拖动、缩放。移动鼠标或轻触画面可唤出控件。</p>
+  <p>按 6 近看土星，把鼠标移到可见的环带上向前滚动，或在触屏上以环带为中心张开双指。镜头会逐渐靠近冰粒，反向缩放可退回全貌。冰块大小和环的厚度已适当放大。按 Esc 退出自动运镜可恢复进入前的镜头和模拟时刻。</p>
+  <p>按 J 跟随木星大红斑，拖动可解除跟随。云带和旋涡随模拟时钟变化，背光时跟随视角会提供补光。风暴形态和运动为示意。</p>
+  <p>按 P 近看冥王星，按 K 打开外太阳系视野。<a href="https://science.nasa.gov/solar-system/kuiper-belt/facts/" target="_blank" rel="noopener">柯伊伯带</a>使用约 30 至 50 AU 的轨道样本展示分布，点位由程序生成。</p>
+  <h3>天体特写</h3>
+  <p>在“直径等比”和“近真实比例”中，进入自由视角后，天体大小和轨道距离使用同一比例。飞近时天体变大，飞远时变小。镜头在行星附近会随它公转。试试按 3 近看地球，按 B 转到逆光面，再按 V 环顾。按 O 或 L 可隐藏轨道或标注。</p>
+  <p>按 0 近看<a href="?view=sun">太阳</a>。对准感兴趣的位置滚动放大，最高 16 倍。按空格暂停，再按 0 看全貌。在“太阳活动”中可以侧看<a href="?view=sun&amp;detail=prominence">日珥和日冕</a>，切换到“光球黑子”可以观察<a href="?view=sun&amp;detail=spots">黑子群和米粒组织</a>。切换时保留视角，右键拖动可平移。</p>
+  <p>按数字键 9 或在右下角选“小行星带”，可以跟随一颗小行星。也可以在全景里对准火星和木星之间的岩石滚动放大，点选其他岩石切换目标。按 V 可从当前位置自由飞行。</p>
+  <p>在“直径等比”和“近真实比例”中，按 9 会沿用火星特写的默认倍率。虚线圈表示相同倍率下的火星平均直径。选择“近看细节”可单独放大观察，再点“对比火星”恢复。按 L 可隐藏参考圈和定位点。</p>
+  <p>近看行星时，选择“逆光”或按 B 键可转到夜面，看太阳从行星边缘露出。继续拖动可绕行星自由观察。特写中的太阳和星空使用同一套视场角，太阳的角大小随距离变化。打开时间菜单可查看从当前行星看太阳和银心的角距。</p>
+  <p>按 3 近看地球，选择“向阳面”可在日光下观察云系。按 C 切换卫星云图，点选地表可查看所选经纬度的天气。气象时间按设备本地时间显示，独立于左下角的模拟日期。播放和暂停只影响天体运动，云图按真实时间更新。</p>
+  <p>地球、火星、木星、土星、天王星和海王星的近景共展示 21 颗主要卫星。选择“地月同框”或“卫星全景”，也可以按 M 键，将镜头拉远到卫星轨道。再次按 M 返回特写。右上角的轨迹和标注按钮可分别控制卫星轨道与名称。</p>
+  <p>从火星到海王星，点资料卡的“探索卫星”，也可以点击卫星或名称。在透视视图中，对准卫星滚轮推进，反向滚动可退回。试试<a href="?moon=io">木卫一</a>、<a href="?moon=europa&amp;look=parent">回望木星</a>、<a href="?moon=enceladus">土卫二</a>和<a href="?moon=titan&amp;look=backlit">土卫六逆光</a>。卫星近景按 B 看逆光，按 M 看卫星全景，按 Esc 返回母行星。</p>
+  <p>按 6 后对准<a href="?view=saturn&amp;detail=rings">土星环</a>放大，可以看到环缝中的稀疏碎屑和<a href="?view=saturn&amp;detail=ice">近处的冰块</a>。冰块尺寸、分布和环带厚度经过放大。卫星缺图区、火山、喷流、土卫六地表与大气为模拟效果。母行星和卫星的反照光亮度经过调整。</p>
+  <p>打开<a href="?view=jupiter&amp;detail=shadows&amp;at=20270102T12:24:00">木星双影</a>，按空格继续，选“5 分钟 / 秒”观察木卫一和木卫二的影子。阴影按太阳被遮挡的比例计算。卫星相位为示意，这个时刻仅用于复现模型画面。</p>
+  <p>对准行星滚轮放大。水星、金星和四颗巨行星的特写可放大到 8 倍，火星可放大到 16 倍。<a href="?view=venus&amp;detail=clouds">金星</a>、木星、土星、天王星和<a href="?view=neptune&amp;detail=clouds">海王星</a>的细云和气流为模拟效果。火星近景根据影像明暗增强地形起伏。</p>
+  <div class="keys"><kbd>空格</kbd>暂停 / 继续 <kbd>−</kbd><kbd>+</kbd>调速 <kbd>R</kbd>重置视角</div>
+  <p>在天体特写中，点资料面板右上角的“收起资料”，再点屏幕左边缘的“展开资料”即可恢复。也可以按 H 切换。浏览器会记住地球资料的显示选择。</p>
+  <p>按 N、从天体菜单选“月球”，或在地球视角点选月球进入特写。可观察向阳面、月球正面和背面，按 M 返回地月同框。滚轮、双指或 ＋ 和 − 可调到 64 倍，点倍率数字返回月球全貌。</p>
+  <p><a href="?moon=full">月球特写</a>和<a href="?moon=copernicus">哥白尼环形山</a>会暂停在便于观察的时刻。高和超高清档下，先显示本地 16K 彩色月面，放大并停稳后按需加载 Moon Trek 灰度影像。点击 Moon Trek 可切回本地。月面图像中的小尺度阴影来自拍摄时的光照，月相与昼夜按模拟时刻变化。</p>
+  <p>按 3 近看地球，选“向阳面”。点选陆地后点 ＋，也可以滚动滚轮或双指张开。超过 4 倍后云层和云影逐渐淡出，8 倍时完全隐藏，缩小时恢复。按 C 手动关闭云图后，缩小也会保持关闭。</p>
+  <p>点倍率数字可回到地球全貌。深度放大时镜头会跟随地表，昼夜仍然变化，按空格可暂停。</p>
+  <p>高和超高清画质按需加载本地地表切片。地球白天影像最高使用 81920 × 40960 的全球图，原始影像分辨率约为每像素 500 米，适合查看区域地貌。火星最高使用 16384 × 8192 的全球图。云层、夜灯和天气使用各自的数据。</p>
+  <p>“城市夜景”使用 NASA 2016 年合成夜灯图。高和超高清画质可按视野加载最高 81920 × 40960 的夜灯切片。原图每像素约 500 米，放大后可观察城市群的分布，亮区和极高倍率下仍会损失细节。可打开<a href="?earth=shanghai&amp;night=1">上海夜景</a>查看。</p>
+  <p>地球特写根据 <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/" target="_blank" rel="noopener">NASA 发布的 GEBCO 地形与海深图</a>模拟山坡受光和浅海水色。大气散射、晨昏暖光和海面反射随视角与光照变化。高和超高清画质支持 4096 × 2048 红外云图，云层高低和投影根据红外亮度估算。两极的极光是模拟效果，播放时变化，暂停时静止。</p>
+  <p>高和超高清档联网时地球特写最高 1024 倍。选中日照区并放大，停稳后 VersaTiles 会加载可见区域的地表影像。点击倍率旁的 VersaTiles 可切换到本地地表，再点恢复。低、中档或离线进入时上限为 64 倍。</p>
+  <p>直接试览 <a href="?earth=shanghai">上海</a>、<a href="?earth=beijing">北京</a> 或 <a href="?earth=guangzhou">广州</a>。城市试览会在白天暂停。影像采集时间与模拟日期、天气无关。按钮上的米数表示当地地图像素的大致地面间距，各地清晰度会有差异。</p>
+  <p>在线地表来自 <a href="https://versatiles.org/sources/" target="_blank" rel="noopener noreferrer">VersaTiles sources</a>（Copernicus Sentinel-2、NASA、© OpenStreetMap contributors 等）。开启后，浏览器将可见地图的切片编号发给 tiles.versatiles.org，编号可推算出查看区域。高纬度、海洋、缺图或连接异常时保留本地底图。</p>
+  <h3>两种视角</h3>
+  <p>默认使用日心视角，以太阳为原点。按 G 可切换到银河视角，镜头跟随太阳系前进，光迹记录过去 736 天的位置。行星一边公转，一边随太阳系绕银河系中心运行，因此轨迹呈倾斜的螺旋。两年间，太阳系走过的银河轨道可以近似为直线。</p>
+  <p>银河视角以约 230 km/s 沿银河旋转方向平移，并按八颗行星的引力参数估算太阳相对系统质心的摆动。展示比例和直径等比放大了内行星公转的幅度。行星标注中的 AU 表示日心距离，1 AU 约为 1.496 亿公里。</p>
+  <h3>比例和时间</h3>
+  <p>右上角的画质设置分四档。高和超高清均使用原版 2304 像素星空，高分屏上超高清会提高绘图分辨率上限。画质选择会在本机记住。进入特写时自动加载细节，离开后回收暂时不用的高清贴图。</p>
+  <p>展示比例压缩轨道间距，并单独放大各天体，方便观察。直径等比下，太阳、行星、卫星和小行星按同一比例缩放。等比全景保留压缩后的轨道，使用正交投影，远近不影响大小。太阳的平均直径约为木星的 9.95 倍，比较时不计日冕和行星环。</p>
+  <p>直径等比下，桌面全景标注显示平均直径。空心圈用于定位较小的行星，微光点用于定位不足一像素的小行星。关闭标注可隐藏这些提示。点击天体进入特写后，镜头会单独放大它。</p>
+  <p>近真实比例保留各条轨道的相对间距。全景默认把日心距离统一压缩到实际值的 1/10。再次打开比例菜单可调整滑杆，最左端为 1:1。为让海王星轨道留在画面内，调整时轨道位置保持不动，天体和卫星系统整体缩放。微小天体的定位圈只用于查找。</p>
+  <p>点左下角“放大内行星”可查看水星到火星的轨道。比例尺表示画面平面上的轨道距离，倾斜的轨道投影后会缩短。按 3 再按 M 可查看按实际间距绘制的地月系统。行星特写和自由视角共用透视镜头，自由飞行会自动还原完整距离。</p>
+  <p>首页与重新开始默认同步电脑当前时间，按实时 1× 运行。左下角的“此刻”表示正在同步，“推演”表示从模拟时刻继续运行。点日期可切换北京时间和 UTC。填写日期和时分秒，点“前往”暂停在选定时刻，点“此刻”回到当前时间。</p>
+  <p>加速和减速都会接着当前进度运行。加速后选“实时 1 秒 / 秒”会从推演到的时刻按 1× 继续。加速档有每秒 1、5、10、30 分钟，1、6、12 小时，或 1、3、30、90、365 天。</p>
+  <p>可直接查看<a href="?view=planets">此刻的行星位置</a>和<a href="?view=pair">地月同框</a>。地球特写的镜头在地球外部，展示比例会拉近月球。请按日月距角判断从地心看月亮和太阳相隔多远。</p>
+  <p>试试<a href="?at=20270101&amp;view=pair">2027 年元旦零点的地月同框</a>或<a href="?at=20270101&amp;view=moon">当时的月相</a>。箭头表示从地球看向太阳的投影方向。月相、照亮比例和日月距角按地心位置计算，月相比例不含月食遮挡。</p>
+  <p>UTC 1850 至 2149 年使用本地 <a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/aa_summaries.txt" target="_blank" rel="noopener">JPL DE440s 星历</a>，按共同的模拟时刻计算几何位置。地球和月球分别取各自中心，火星至海王星以及冥王星采用各系统质心。日期超出范围或星历不可用时，时间菜单会提示“近似轨道”。</p>
+  <p>展示比例会拉近轨道。要对照行星的实际间距，请在近真实比例下把全景日心距离调至 1:1。除了地球的月球外，其他卫星轨道和行星表面经度仍是示意。模型未考虑地面观测点、光行时和大气折射。</p>
+  <h3>数据和贴图</h3>
+  <p>冥王星使用<a href="https://science.nasa.gov/photojournal/pluto-color-map/" target="_blank" rel="noopener">新视野号彩色拼图 PIA11707</a>，南极缺图区域显示为中性色。影像来自 NASA / Johns Hopkins University Applied Physics Laboratory / Southwest Research Institute。</p>
+  <p>地球白天地表使用 <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener">NASA Blue Marble 2004 年 7 月合成图</a>，火星使用 <a href="https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m" target="_blank" rel="noopener">USGS Viking MDIM 2.1 着色拼图</a>的 1 公里版本。地表影像经过配色调整，山脉和撞击坑的明暗来自影像，地表模型保留椭球形状。</p>
+  <p>卫星云图来自 <a href="https://view.eumetsat.int/productviewer/productDetails/mumi:worldcloudmap_ir108" target="_blank" rel="noopener noreferrer">EUMETSAT 多星红外合成图</a>，约每 3 小时发布一幅。云层透明度和阴影由红外亮度估算，极区观测不完整。无法联网时显示最近保存或内置的有日期快照。</p>
+  <p lang="en">Contains modified EUMETSAT data</p>
+  <p>点选天气来自 <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Open-Meteo</a> 的 15 分钟气象模型数据（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>），可能与卫星云图的时刻和云量有差别。降水显示所标时刻之前 15 分钟的累计量。仅发送手动选取的经纬度，不读取设备位置。</p>
+  <p>小行星带采用 <a href="https://ssd-api.jpl.nasa.gov/sbdb_query.api?fields=pdes,diameter&amp;sb-class=MBA&amp;sort=-diameter&amp;limit=12000" target="_blank" rel="noopener">NASA/JPL 小天体数据库</a>中主带天体的 12,000 个有效直径样本。最大的样本取自谷神星，直径 939.4 公里。模型保留这组直径分布，轨道位置、密度、表面和自转为示意。</p>
+  <p>轨道与天体参数来自 <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL 轨道数据</a>、<a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">物理参数表</a>、<a href="https://ssd.jpl.nasa.gov/astro_par.html" target="_blank" rel="noopener">DE440 引力参数</a>及 <a href="https://science.nasa.gov/solar-system/solar-system-facts/" target="_blank" rel="noopener">NASA 太阳系资料</a>。</p>
+  <p>太阳活动模式合成了 <a href="https://sdo.gsfc.nasa.gov/data/synoptic/" target="_blank" rel="noopener">NASA SDO / AIA 第 2284 轮观测</a>的 171、193 和 304 Å 三个波段。数据覆盖 2024 年 5 月 6 日至 6 月 2 日，以暖色呈现。极区、米粒、黑子、日珥、耀斑和日冕流动为模拟效果，观测底图不随模拟日期更新。高分屏上持续播放掉帧时会自动降低绘图分辨率，暂停后可按所选画质查看。</p>
+  <p>地球夜面灯光采用 <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener">NASA Black Marble 2016</a> 合成图。月面彩色图及地形数据来自 <a href="https://science.nasa.gov/svs/cgi-moon-kit/" target="_blank" rel="noopener">NASA CGI Moon Kit</a>。<a href="https://trek.nasa.gov/moon/" target="_blank" rel="noopener noreferrer">NASA Moon Trek</a> 提供 LROC WAC 全球月面影像，原始分辨率约每像素 100 米。启用时浏览器向 trek.nasa.gov 请求当前月面范围的切片。图像来源为 NASA/GSFC/Arizona State University。</p>
+  <p lang="en">Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.</p>
+  <p>卫星数据参考 NASA JPL 的<a href="https://ssd.jpl.nasa.gov/sats/elem/" target="_blank" rel="noopener">平均轨道根数</a>、<a href="https://ssd.jpl.nasa.gov/sats/phys_par/" target="_blank" rel="noopener">物理参数</a>和 NASA 卫星资料表。卫星表面使用 <a href="https://science.nasa.gov/3d-resources/" target="_blank" rel="noopener">NASA 3D Resources</a> 中的 USGS、NASA/JPL-Caltech 行星地图，部分素材由 Tammy Becker 处理。海卫八、缺少观测覆盖的区域和着色采用示意渲染。</p>
+  <p>天王星内环半径参考 <a href="https://pds-rings.seti.org/uranus/uranus_rings_table.html" target="_blank" rel="noopener">PDS 行星环资料</a>，线宽已放大。行星表面贴图来自 <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>，采用 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> 授权，渲染时调整了色彩和光照。</p>
+  <p>六张全天星图与 73,464 个星点按银经、银纬对齐至 J2000 天球方向。高和超高清档还会加载 16K 银河图中银心附近的原始亮度细节，保留暗尘带并压缩高光。显示亮度和星点大小经过调整，未模拟恒星自行。可直接<a href="?sky=center&amp;at=now">朝银心方向观察</a>。</p>
+  <p>星图数据来自 NASA 科学可视化工作室的 <a href="https://science.nasa.gov/svs/deep-star-maps-2020/" target="_blank" rel="noopener">Deep Star Maps 2020</a>（Ernie Wright，含 ESA / Gaia 数据）。地球和月球姿态参考 <a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc" target="_blank" rel="noopener">NASA/JPL 天体姿态模型</a>。</p>
+</dialog>
+<div id="loading" role="status"><span>正在载入太阳系</span></div>
+<script type="module" src="/src/app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {createTimeline} from '../src/core/timeline.mjs';
+import {realTime,rates} from '../src/core/rates.mjs';
+import {J2000,DAY} from '../src/astronomy/orbits.mjs';
+
+const state={zone:8};
+let utc=Date.UTC(2026,11,31,15,59,59),elapsed=0;
+const clock=createTimeline(state,()=>utc,()=>elapsed);
+const tick=ms=>{elapsed+=ms;utc+=ms;clock.advance()};
+const time=()=>Math.round(J2000+state.days*DAY);
+assert.equal(time(),utc);
+assert.ok(state.live&&state.playing&&state.rate===realTime);
+tick(1800);
+assert.equal(time(),utc);
+let expected=utc;
+for(const rate of [...rates.slice(1),...rates.slice().reverse()]){
+  clock.speed(rate);
+  assert.equal(time(),expected);
+  tick(2000);
+  expected+=Math.round(2*rate*DAY);
+  assert.equal(time(),expected);
+  assert.ok(!state.live);
+}
+clock.play(false);tick(5000);assert.equal(time(),expected);
+clock.speed(30/1440);tick(2000);
+assert.equal(time(),expected);
+clock.play(true);tick(3100);expected+=5580000;
+assert.equal(time(),expected);
+clock.speed(realTime);
+utc+=DAY;tick(3200);expected+=3200;
+assert.equal(time(),expected,'A manually selected speed must not resync');
+clock.sync();
+assert.equal(time(),utc);assert.ok(state.live);
+clock.seek((Date.UTC(2027,0,1)-J2000)/DAY);
+tick(15000);assert.equal(time(),Date.UTC(2027,0,1));
+clock.play(true);tick(1100);
+assert.equal(time(),Date.UTC(2027,0,1)+1100);
+clock.seek((Date.UTC(2999,11,31,15,59,57)-J2000)/DAY,true,365);
+tick(3000);
+assert.ok(!state.playing);
+assert.equal(time(),Date.UTC(2999,11,31,15,59,59));
+console.log('Live clock, all forward rates, detached 1×, pause, seek and end boundary OK');

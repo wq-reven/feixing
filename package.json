@@ -1,0 +1,52 @@
+{
+  "name": "solar-system-viewer",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "stop": "node scripts/dev.mjs --stop",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:all": "npm run build",
+    "test": "node tests/verify-web.mjs",
+    "test:controls": "node tests/verify.mjs && node tests/verify.mjs mobile",
+    "test:sky": "node tests/verify-sky.mjs --all && node tests/verify-sky.mjs --mobile",
+    "test:galaxy": "node tests/verify-galaxy.mjs && node tests/verify-galaxy.mjs --mobile",
+    "test:proxima": "node tests/verify-proxima.mjs",
+    "test:camera": "node tests/verify-free-camera.mjs && node tests/verify-stellar-passage.mjs",
+    "test:solar-zoom": "node tests/verify-solar-zoom.mjs",
+    "test:oort": "node tests/verify-oort.mjs && node tests/verify-oort-zoom.mjs",
+    "benchmark:tour": "node tests/benchmark-tour.mjs",
+    "test:detail": "node tests/verify-detail.mjs",
+    "test:nucleus": "node tests/verify-nucleus.mjs",
+    "test:ephemeris": "node tests/verify-ephemeris.mjs && node tests/verify-timeline.mjs && node tests/verify-clock.mjs && node tests/verify-clock.mjs --mobile",
+    "test:moons": "node tests/verify-moons.mjs --all && node tests/verify-moons.mjs --mobile",
+    "test:satellites": "node tests/verify-satellites.mjs && node tests/verify-satellites.mjs --mobile",
+    "test:motion": "node tests/verify-motion.mjs",
+    "test:night": "node tests/verify-night.mjs && node tests/verify-night.mjs --mobile",
+    "test:scale": "node tests/verify-scale.mjs",
+    "test:flight": "node tests/verify-flight.mjs && node tests/verify-flight.mjs --mobile",
+    "test:near": "node tests/verify-flight.mjs --near && node tests/verify-flight.mjs --near --mobile",
+    "test:surfaces": "node tests/verify-surfaces.mjs && node tests/verify-surfaces.mjs --mobile",
+    "test:sun": "node tests/verify-sun.mjs --all && node tests/verify-sun.mjs --mobile",
+    "test:nav": "node tests/verify-nav.mjs && node tests/verify-nav.mjs --mobile",
+    "test:views": "node tests/verify-views.mjs && node tests/verify-views.mjs --mobile",
+    "test:explore": "node tests/verify-pluto.mjs && node tests/verify-exploration.mjs && node tests/verify-exploration.mjs --mobile",
+    "test:belt": "node tests/verify-belt.mjs && node tests/verify-belt.mjs --mobile",
+    "test:weather": "node tests/verify-weather.mjs && node tests/verify-weather.mjs --mobile",
+    "test:weather:live": "node tests/verify-weather.mjs --live",
+    "test:drag": "node tests/verify-drag.mjs drag dense"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1",
+    "sharp": "0.35.6",
+    "vite": "8.4.6"
+  }
+}

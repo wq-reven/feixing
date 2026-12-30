@@ -1,0 +1,256 @@
+/* Frosted controls share one light source. Keep the sky clear between groups. */
+:root{--amber:#ffda9f;--muted:#b0becf;--line:#c1d8ef24;--edge:#d5e8ff22;--wash:#c9dcff0f}
+.glass,.popup,dialog.glass{
+  background:linear-gradient(132deg,#202937b8,#0b111ccf 68%),#0b101953;
+  border-color:var(--edge);
+  box-shadow:inset 0 1px 0 #eef5ff0a,0 7px 25px #01040945;
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+}
+.popup,dialog.glass{
+  background:linear-gradient(138deg,#1b2534f5,#0e141ff7 65%);
+  box-shadow:inset 0 1px 0 #fff1,0 18px 52px #0008;
+  color:#e9f0fb;
+}
+.popup{border-radius:20px;padding:8px}
+button:active:not(:disabled){opacity:.78}
+:is(nav,.view,.dock) [aria-expanded=true],#calendar[aria-expanded=true]{color:var(--amber)}
+.switch [aria-pressed=true],.popup button[aria-pressed=true],#rate{
+  background:linear-gradient(100deg,#ffda9f21,#e4bb7b13);
+  box-shadow:inset 0 0 0 1px #ffe4ab1f;
+  color:var(--amber);
+}
+.dock{border-radius:30px}
+#toggle{
+  background:linear-gradient(135deg,#fff4db,#ffcf8f);
+  box-shadow:0 0 19px #ffc47722,inset 0 1px 1px #fff9;
+  color:#1c1b20;
+}
+.dock .separator,.view .separator,nav .separator{background:linear-gradient(transparent,#c6dbf947 25% 75%,transparent)}
+#earthZoom,#earthZoom #tileSwitch,.study,.study button{border-radius:13px}
+#earthZoom #earthReset{border-radius:9px;background:var(--wash)}
+@media(min-width:1100px) and (min-height:501px){
+  header nav,footer .view{
+    border:1px solid #d5e8ff1c;background:#0c121db8;border-radius:24px;padding:2px 6px;
+    box-shadow:inset 0 1px #f0f5ff06;backdrop-filter:blur(12px)
+  }
+  header nav{gap:1px}
+  #full,#focus{margin-right:0}
+  header nav button:not(.icon){padding:0 10px}
+}
+@media(min-width:1271px) and (max-width:1330px){
+  header nav button:not(.icon){padding:0 7px}
+}
+.popup .check{flex-shrink:0}
+#qualityMenu,#scaleMenu{width:308px}
+#qualityMenu::before,#scaleMenu::before,#focusMenu::before{
+  display:block;flex:none;color:var(--muted);padding:7px 10px 10px;
+  font-size:12px;letter-spacing:.12em;font-weight:500
+}
+#scaleMenu::before{content:"场景比例"}
+#qualityMenu::before{content:"画面质量"}
+#focusMenu::before{content:"观察目标"}
+#scaleMenu>button,#qualityMenu>button{gap:12px;padding:12px 10px;border-radius:13px}
+.popup small{font-size:11.5px;letter-spacing:.015em;color:#acb8cb;line-height:1.4}
+#scaleMenu>button>svg:first-child,.meter{
+  flex:none;width:31px;height:31px;padding:4px;color:#afc4de;
+  background:var(--wash);border-radius:9px;stroke-width:1.5
+}
+#scaleMenu>button[aria-pressed=true]>svg:first-child,[aria-pressed=true] .meter{color:var(--amber);background:#ffe6ad0c}
+.meter{display:flex;align-items:flex-end;justify-content:center;gap:2px;padding-bottom:7px}
+.meter b{width:3px;border-radius:1.5px;background:currentColor}
+#rateMenu,#rateMenu[data-spin]{width:296px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px}
+#rateMenu::before{content:"时间流速";grid-column:1/-1;padding:7px 10px 8px;font-size:12px;color:var(--muted);letter-spacing:.06em}
+#rateMenu button{font-variant-numeric:tabular-nums;font-size:13px;padding:0 10px;gap:4px}
+#focusMenu{width:302px;display:flex;flex-direction:column;overflow:hidden}
+#focusList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#focusList button{height:42px;gap:10px;padding:0 11px;font-size:13px}
+#focusList button:first-child,#focusList button:nth-last-child(3):has(+ button:not([hidden])){grid-column:1/-1}
+#focusList button:first-child{margin-bottom:3px}
+#focusList svg:not(.check){width:21px;height:21px;stroke-width:1.5}
+#focusList button:last-child{color:var(--amber)}
+#focusList button:focus-visible{outline-offset:-2px}
+.globe{
+  display:inline-block;flex:none;position:relative;width:21px;height:21px;border-radius:50%;
+  background:radial-gradient(circle at 27% 32%,#fff3,transparent 34%,#01071466 66%,#010613cc 92%),var(--map,none) center/auto 100%,var(--tint);
+  box-shadow:inset 0 0 0 .6px #fff3,0 1px 6px #0006;
+}
+.globe.Sun{background:radial-gradient(at 39% 34%,#fffbd8,#ffbc56 56%,#fa7726 89%);box-shadow:0 0 10px #ffb44261}
+.globe.Mercury{--map:url('../../assets/preview/base/2k_mercury.webp')}
+.globe.Venus{--map:url('../../assets/preview/base/2k_venus_atmosphere.webp')}
+.globe.Earth{--map:url('../../assets/preview/base/2k_earth_daymap.webp');transform:rotate(-23deg)}
+.globe.Mars{--map:url('../../assets/preview/base/2k_mars.webp')}
+.globe.Jupiter{--map:url('../../assets/preview/base/2k_jupiter.webp')}
+.globe.Saturn{--map:url('../../assets/preview/base/2k_saturn.webp');transform:scale(.85) rotate(-28deg)}
+.globe.Saturn:after{content:"";position:absolute;inset:6px -9px;border:2px solid #f1d7abbd;border-top-color:transparent;border-radius:50%}
+.globe.Uranus{--map:url('../../assets/preview/base/2k_uranus.webp')}
+.globe.Neptune{--map:url('../../assets/preview/base/2k_neptune.webp')}
+.globe.Pluto{--map:url('../../assets/preview/base/pluto.webp')}
+.globe.Moon{--map:url('../../assets/preview/base/lunar.webp')}
+.viewTools{display:flex;gap:4px;padding-top:6px;border-top:1px solid var(--line);margin-top:6px;align-items:center;flex:none}
+.viewTools button{width:42px;height:37px;min-height:36px;justify-content:center;padding:0;background:var(--wash)}
+#nextView svg{transform:rotate(180deg)}
+#bookmarks{width:auto;flex:1;color:var(--amber);gap:7px;font-size:13px;background:#f0c28110;margin-left:3px}
+#bookmarks svg{width:16px}
+@media(max-height:410px){#focusMenu::before{display:none}#focusList button{height:37px;min-height:36px}}
+#savedViews{
+  width:min(410px,94vw);max-height:85dvh;border-radius:21px;padding:18px 21px;
+  color:#edf3fc;overflow:auto;scrollbar-width:thin
+}
+#savedViews::backdrop{background:#0106127a;backdrop-filter:blur(4px)}
+#savedViews .dialogTitle{margin-bottom:3px}
+#savedViews h2{font-size:18px}
+#closeViews{margin-right:-7px;color:#c3cedf}
+#savedViews p,#viewStatus{font-size:12px;line-height:1.65;color:var(--muted)}
+#saveView{display:flex;gap:8px;margin:16px 0}
+#viewName{width:100%;min-width:0;background:#060c1477;border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:16px}
+#saveView button{font-size:14px;border-radius:11px;padding:0 15px;font-weight:500}
+#saveView svg{width:16px}
+#viewStatus{border-top:1px solid var(--line);padding:12px 0 3px;overflow-wrap:anywhere}
+#savedList{max-height:45dvh;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#savedList>div{display:flex;align-items:center;gap:6px;padding:3px 0}
+#savedList .openView{
+  justify-content:flex-start;flex:1;min-width:0;height:auto;padding:10px 5px;
+  border-radius:9px;text-align:left;gap:12px
+}
+#savedList i{display:grid;place-items:center;color:var(--amber);flex:none;width:21px}
+#savedList span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#savedList small{display:block;color:var(--muted);font-size:11px;margin-top:6px;letter-spacing:.01em}
+.removeView{color:var(--muted);width:34px}
+.removeView svg{width:16px}
+.confirmDelete{color:#ffb2a3;padding:0 7px}
+#savedList button:hover{background:var(--wash)}
+@media(max-width:380px){
+  #savedViews{padding:12px}
+  #savedList .openView{gap:7px}
+  #savedList small{font-size:10px}
+}
+/* A narrow backing plate travels with the text. */
+#satellitePicker{width:100%;height:31px;margin:5px 0 2px;padding:0 9px;border-radius:9px;border:1px solid var(--line);background:#0b1321;color:#f2ddba;font:12px "Segoe UI","Microsoft YaHei UI",sans-serif;cursor:pointer;pointer-events:auto}
+#satellitePicker:hover,#satellitePicker:focus-visible{border-color:#ffd28a88}
+#labels button.sat-tag{pointer-events:auto;cursor:zoom-in;background:none;border:none;height:auto;padding:4px;overflow:visible;font-family:inherit}
+#labels button.sat-tag:hover,#labels button.sat-tag:focus-visible{color:#ffda9d;background:#111924b8}
+#details.satelliteDetail .study button{padding-inline:3px}
+#details.satelliteDetail .study svg{display:none}
+#details.satelliteDetail .study button{flex:auto;font-size:11.5px}
+@media(max-width:700px),(max-height:500px){#satellitePicker{height:27px;margin:3px 0 0;font-size:11px}}
+#shade::before{background:linear-gradient(90deg,#03071240,transparent 35%)}
+#details{isolation:isolate;text-shadow:none;--pad:13px}
+#details::before{
+  content:"";position:absolute;inset:calc(-1 * var(--pad));border-radius:20px;z-index:-1;
+  /* The panel overlays a live WebGL image. A single tinted fill avoids
+     filtering that image again when the inspection panel first appears. */
+  background:#0c1421f2;
+  background:color-mix(in srgb,var(--tint) 3%,#0c1421f2);
+  border:1px solid #deedff24;
+}
+#details dt svg{display:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#panelToggle,#details #satView,#moonClose{border-radius:10px;box-shadow:inset 0 1px #fff1}
+#details .study{background:#05091266;border:1px solid var(--line);box-shadow:none;backdrop-filter:none}
+#details .study button{border-radius:9px}
+#details .heading h2{letter-spacing:.075em;font-weight:550;line-height:1.25}
+#details .heading span{color:color-mix(in srgb,var(--tint) 77%,white);font-weight:500;letter-spacing:.22em}
+#details dd{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;font-weight:500;color:#f2f6fe;letter-spacing:.01em}
+#details dt{color:#aab9cc}
+#details .back{letter-spacing:.025em}
+@media(min-width:701px) and (min-height:501px){
+  #detailPanel{left:calc(var(--gutter) + 13px + env(safe-area-inset-left));top:49%}
+  #details,#details.earthView{width:clamp(225px,18vw,252px)}
+  #details .back,#panelToggle{font-size:12px;height:30px}
+  #panelToggle{top:0;width:88px}
+  #details .detailTitle{display:flex;justify-content:space-between;align-items:center;margin:13px 0}
+  #details .detailLinks{display:flex;flex-direction:column;gap:5px}
+  #details #satView,#details #moonClose{position:static;height:27px;font-size:11.5px;padding:0 9px;gap:5px}
+  #details .heading,#details.planet .heading{margin:0;gap:5px}
+  #details .heading h2{font-size:clamp(26px,2.35vw,34px)}
+  #details .heading span{font-size:11px;display:flex;align-items:center;gap:8px;line-height:1.5}
+  #details .heading span::before{content:"";width:17px;height:1px;background:currentColor}
+  #details dl{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+  #details dl>div,#details.planet dl>div{display:block;border-top:1px solid var(--line);padding:9px 0}
+  #details dl dt{display:flex;align-items:center;font-size:11.5px;margin:0 0 5px;gap:5px;letter-spacing:.04em}
+  #details dl dt svg{display:inline-block;width:14px;height:14px;color:color-mix(in srgb,var(--tint) 68%,white)}
+  #details dl dd{font-size:14px}
+  #details dl>div:first-child:nth-last-child(3),#details.belt dl>div{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+  #details dl>div:first-child:nth-last-child(3) dt,#details.belt dt{margin:0}
+  #details .study{width:100%;margin-top:7px;gap:1px;padding:3px}
+  #details .study button{flex:1;height:30px;padding:0 4px;font-size:12px}
+  #details.earthView .study svg{display:none}
+  #weatherBar{margin-top:10px;padding-top:8px}
+  .cloudLine{gap:4px}
+  #cloudSwitch{height:29px;gap:5px;font-size:12px}
+  #cloudInfo{font-size:10px}
+  #weatherHint{font-size:11px;letter-spacing:.015em;margin-top:4px}
+  #pointWeather{padding-top:3px}
+  #conditions .pointSource{margin:8px 0 4px}
+}
+@media(min-width:701px) and (min-height:501px) and (max-height:640px){
+  #details{--pad:10px}
+  #details .detailTitle{margin:7px 0}
+  #details .heading h2{font-size:24px}
+  #details dl>div,#details.planet dl>div{padding:5px 0}
+  #details .study{margin-top:4px}
+  #details dl dt{margin-bottom:2px}
+  #weatherHint{display:none}
+}
+@media(max-width:700px) and (min-height:501px){
+  #details{--pad:9px}
+  #details::before{border-radius:16px}
+  #detailPanel{bottom:calc(var(--bottom) + 141px);left:calc(var(--gutter) + 3px);right:calc(var(--gutter) + 3px)}
+  #details .heading,#details.planet .heading,#details.earthView .heading{margin:0 0 6px}
+  #details .heading h2{font-size:21px;line-height:29px}
+  #details dl>div,#details.planet dl>div{padding:5px 0 0}
+  #details dt{margin:0 0 2px;letter-spacing:.03em}
+  #details .study{margin-top:7px;padding:2px}
+  #details .study button{height:28px}
+  #details.earthView .study{padding:2px;gap:0}
+  #details.earthView .study button{padding:0 4px}
+  #details #satView{height:32px;bottom:1px}
+  #details.earthView #satView{bottom:39px}
+  #weatherBar{margin-top:5px;padding:4px 0 0;height:33px}
+  #weatherHint{display:none}
+  #cloudSwitch{height:28px;font-size:12px}
+  #panelToggle{height:30px;top:0}
+  #details .back{height:30px;top:0}
+  #details #moonClose{top:0;height:29px}
+}
+@media(max-width:460px) and (min-height:501px){
+  #panelToggle:not([hidden])+#details .heading span{display:none}
+  #details.belt .heading h2{font-size:18px}
+}
+@media(max-height:500px){
+  #details{--pad:7px}
+  #details::before{border-radius:14px}
+  #details.earthView .heading,#details.planet .heading{margin:4px 0 6px}
+  #details dl>div,#details.planet dl>div{padding:4px 0}
+  #details .back{height:32px}
+  #panelToggle{top:2px}
+  #details.earthView .study{margin-top:4px}
+  #weatherBar{margin-top:4px;padding-top:0}
+  #cloudSwitch{height:27px}
+}
+
+/* Dock the same button outside the viewing area of the expanded panel. */
+.hideDetails #detailPanel{
+  inset:50% auto auto 0;
+  transform:translateY(-50%);
+}
+#panelToggle[aria-expanded=false]{
+  position:static;display:flex;flex-direction:column;gap:7px;
+  width:calc(35px + env(safe-area-inset-left));height:auto;
+  padding:12px 0 10px env(safe-area-inset-left);
+  border-left:0;border-radius:0 13px 13px 0;
+  border-color:#eed3a74d;color:var(--amber);
+  background:linear-gradient(120deg,#1c2532ed,#0c121ded);
+  box-shadow:inset 0 1px #ffffff0b,0 4px 15px #03071055;
+  outline-offset:-3px;
+}
+#panelToggle[aria-expanded=false] span{writing-mode:vertical-rl;font-size:12px;letter-spacing:.14em}
+@media(hover:hover){
+  #panelToggle[aria-expanded=false]:hover{border-color:#f5ce94a8;background:#29241eef}
+}
+@media(pointer:coarse){
+  #panelToggle[aria-expanded=false]{width:calc(42px + env(safe-area-inset-left))}
+}
+@media(max-width:700px) and (min-height:501px){
+  .hideDetails #detailPanel{top:auto;bottom:calc(var(--bottom) + 141px);transform:none}
+}

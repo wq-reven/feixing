@@ -1,0 +1,132 @@
+[
+  {
+    "name": "galaxy",
+    "fps": 60,
+    "frames": 184,
+    "moves": 181,
+    "p95ms": 17.2,
+    "maxMs": 21.5,
+    "slowFrames": 0,
+    "wall95": 18.1,
+    "cpu50": 2.1,
+    "cpu95": 5,
+    "widths": [
+      2732
+    ],
+    "slowAt": [],
+    "layouts": 55,
+    "mainMs": 5.98,
+    "finalWidth": 2732
+  },
+  {
+    "name": "orbits",
+    "fps": 58.7,
+    "frames": 179,
+    "moves": 177,
+    "p95ms": 20,
+    "maxMs": 49.7,
+    "slowFrames": 3,
+    "wall95": 22.3,
+    "cpu50": 2.4,
+    "cpu95": 4.8,
+    "widths": [
+      2732
+    ],
+    "slowAt": [
+      28,
+      77,
+      134
+    ],
+    "layouts": 66,
+    "mainMs": 6.31,
+    "finalWidth": 2732
+  },
+  {
+    "name": "earth",
+    "fps": 60,
+    "frames": 213,
+    "moves": 181,
+    "p95ms": 17.4,
+    "maxMs": 19.9,
+    "slowFrames": 0,
+    "wall95": 18.7,
+    "cpu50": 0.7,
+    "cpu95": 3.6,
+    "widths": [
+      2732
+    ],
+    "slowAt": [],
+    "layouts": 7,
+    "mainMs": 3.75,
+    "finalWidth": 2732
+  },
+  {
+    "name": "saturn",
+    "fps": 60,
+    "frames": 191,
+    "moves": 181,
+    "p95ms": 17.4,
+    "maxMs": 20.2,
+    "slowFrames": 0,
+    "wall95": 18.8,
+    "cpu50": 0.8,
+    "cpu95": 2.7,
+    "widths": [
+      2732
+    ],
+    "slowAt": [],
+    "layouts": 10,
+    "mainMs": 4.07,
+    "finalWidth": 2732
+  },
+  {
+    "name": "sun",
+    "fps": 58.4,
+    "frames": 179,
+    "moves": 177,
+    "p95ms": 16.8,
+    "maxMs": 83.2,
+    "slowFrames": 2,
+    "wall95": 17.2,
+    "cpu50": 0.5,
+    "cpu95": 0.8,
+    "widths": [
+      2732,
+      1738
+    ],
+    "slowAt": [
+      0,
+      3
+    ],
+    "layouts": 2,
+    "mainMs": 1.53,
+    "finalWidth": 2732
+  },
+  {
+    "name": "belt",
+    "fps": 57.7,
+    "frames": 175,
+    "moves": 174,
+    "p95ms": 19.8,
+    "maxMs": 35.4,
+    "slowFrames": 7,
+    "wall95": 21,
+    "cpu50": 6.3,
+    "cpu95": 8.4,
+    "widths": [
+      2732
+    ],
+    "slowAt": [
+      54,
+      61,
+      148,
+      154,
+      162,
+      169,
+      173
+    ],
+    "layouts": 1,
+    "mainMs": 8.08,
+    "finalWidth": 2732
+  }
+]

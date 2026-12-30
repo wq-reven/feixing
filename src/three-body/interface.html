@@ -1,0 +1,113 @@
+<svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <symbol id="ico-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".45" fill="currentColor"/></symbol>
+ <symbol id="ico-expand" viewBox="0 0 24 24"><path d="M8.5 4H4v4.5m11.5-4.5H20v4.5M4 15.5V20h4.5m7 0H20v-4.5"/></symbol>
+ <symbol id="ico-contract" viewBox="0 0 24 24"><path d="M4 8.5h4.5V4m11.5 4.5h-4.5V4M8.5 20v-4.5H4m16 0h-4.5V20"/></symbol>
+ <symbol id="ico-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+ <symbol id="ico-rotate" viewBox="0 0 24 24"><path d="M3.4 10a8.6 8.6 0 1 1 2 8M3 4.5V10h5.5"/></symbol>
+ <symbol id="ico-play" viewBox="0 0 24 24"><path d="M6.5 4.7Q6.5 3 8 4l12 7q1.5 1 0 2L8 20q-1.5 1-1.5-.7Z" fill="currentColor"/></symbol>
+ <symbol id="ico-pause" viewBox="0 0 24 24"><rect x="5" y="3.5" width="5" height="17" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="3.5" width="5" height="17" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="ico-trail" viewBox="0 0 24 24"><path d="M18.4 5.2C14 4.7 7 8.6 4 13.2c-3.4 5.4 1.3 7.7 8.4 4.5 4.6-2 8.8-6.7 8.8-9.5"/><circle cx="19.2" cy="5.8" r="2.45" stroke-width="1.6" fill="currentColor"/><circle cx="11" cy="12" r="2" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="ico-label" viewBox="0 0 24 24"><path d="M4.5 3.5h7.3l8.7 8.7c.6.6.6 1.6 0 2.2l-6.1 6.1c-.6.6-1.6.6-2.2 0l-8.7-8.7V4.5q0-1 1-1Z"/><circle cx="8.2" cy="8.2" r="1.45"/></symbol>
+ <symbol id="ico-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="2.7"/><path d="M2 12h3M19 12h3M12 2v3M12 19v3"/></symbol>
+ <symbol id="ico-back" viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7"/></symbol>
+</defs>
+</svg>
+<main>
+ <div tabindex="0" id="stage" role="application" aria-label="三颗恒星与一颗岩质行星引力运动的三维模拟。拖动旋转，滚轮以鼠标位置为中心缩放。指向行星或其标注向上滚动可接近表面，反向滚动可退回全景。双指以指间中点缩放，点击天体跟随。"></div>
+ <div id="vignette"></div>
+ <div id="marks">
+   <button id="sunTarget" hidden aria-label="太阳 · 返回太阳系" title="对准太阳向前滚动，或点击返回太阳系"><i></i><span>太阳 <b>›</b></span></button>
+ </div>
+ <header>
+  <button id="returnMap" class="glass" aria-label="返回比邻星附近" title="返回比邻星附近 (Esc)"><svg><use href="#ico-back"/></svg><span>比邻星</span><em>三体模拟</em></button>
+  <nav aria-label="模拟选项">
+   <button class="glass" id="trueScale" aria-label="等比模式" aria-pressed="false" aria-keyshortcuts="S" title="切换等比模式 (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-39 12 12)"><rect x="2" y="7.5" width="20" height="9" rx="1.5"/><path d="M6 8v3M10 8v4.5M14 8v3M18 8v4.5"/></g></svg><span>等比</span><i class="toggle" aria-hidden="true"></i></button>
+   <button class="glass" id="world" aria-label="聚焦三体行星" title="聚焦三体行星或返回全景 (P)" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M4 7.7c1.5 1.4 4 .7 5.2 2.1.6.7 0 1.6 1 2.3 1.2.9 3 0 4.3 1.7 1.1 1.5-.8 2.3-1.7 3.5-.8 1-.5 2-1.4 3.4M15.4 3.6C15.3 5 13 5 13 6.5c0 1.2 2.3 1.1 2.4 2.1s1.1 2.2 2.4 1.8 2.4.7 3.4 1.3"/></svg><span>聚焦行星</span></button>
+   <div class="group">
+    <button id="info" class="round" aria-label="模拟说明" title="模拟说明"><svg><use href="#ico-info"/></svg></button>
+    <button id="full" class="round" aria-label="进入全屏" title="进入全屏 (F)"><svg><use href="#ico-expand"/></svg></button>
+   </div>
+  </nav>
+ </header>
+ <aside id="era" aria-label="三体行星的纪元">
+  <button id="eraToggle" aria-controls="eraBody" aria-expanded="true" title="收起纪元说明">
+   <svg id="eraIcon" viewBox="0 0 28 28" aria-hidden="true">
+    <g class="quietSun"><circle cx="14" cy="14" r="6.25"/><path d="M14 2v3.5M14 22.5V26M2 14h3.5M22.5 14H26M5.5 5.5 8 8M20 20l2.5 2.5M5.5 22.5 8 20M20 8l2.5-2.5"/></g>
+    <g class="threeSuns"><path d="M4.1 13a10 10 0 0 1 4.4-7.3m11.8.6a10 10 0 0 1 3.6 7.5M10 23.2a10 10 0 0 0 8 0" opacity=".65"/><circle cx="14" cy="5.5" r="3.2"/><circle cx="6.3" cy="18.6" r="3.2"/><circle cx="21.7" cy="18.6" r="3.2"/></g>
+   </svg>
+   <span id="eraTitle" role="status"></span><span id="eraAge"></span>
+   <svg class="fold" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 11.5 9 6.5l5 5"/></svg>
+  </button>
+  <div id="eraBody">
+   <p id="eraReason"></p>
+   <dl>
+    <div><dt>引力占比最高</dt><dd id="eraHost"></dd></div>
+    <div><dt>近 30 天总辐照</dt><dd id="eraRatio"></dd></div>
+   </dl>
+   <svg id="eraChart" viewBox="-1 0 214 40" preserveAspectRatio="none" role="img" aria-label="最近三十个模拟日，行星接收的总辐照随时间变化，最右端为当前值">
+    <defs><linearGradient id="eraTint" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".30"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/></linearGradient></defs>
+    <path class="guide" d="M0 20.5H208M0 37H208"/>
+    <path id="eraFill" stroke="none" fill="url(#eraTint)"/>
+    <path id="eraCurve"/><circle id="eraEnd" cx="208" cy="4" r="3.1"/>
+   </svg>
+  </div>
+ </aside>
+ <aside id="detail" hidden>
+  <h2></h2><p class="stellar">质量 <b></b></p><p class="stellar">表面温度 <b></b></p>
+  <p>模型直径 <b class="nums" id="diameter"></b></p>
+  <p class="planetData">距质心 <b><span class="motion" id="direction"></span><span id="rangeCenter"></span></b></p>
+  <p class="planetData">距恒星 A <b id="range0"></b></p>
+  <p class="planetData">距恒星 B <b id="range1"></b></p>
+  <p class="planetData">距恒星 C <b id="range2"></b></p>
+  <p>质心系速度 <b class="speed"></b></p>
+  <button id="unfollow" class="glass"><svg><use href="#ico-back"/></svg>返回全景</button>
+ </aside>
+ <footer>
+  <div class="status" id="status" aria-label="太阳系模拟时间"><span></span><time class="nums"></time></div>
+  <div class="glass deck" role="group" aria-label="时间控制">
+   <button id="restart" class="round" aria-label="更换初始条件" title="R 更换初始条件 · Shift + R 重看本次运动"><svg><use href="#ico-rotate"/></svg></button>
+   <button id="play" aria-label="暂停" title="暂停 (空格)"><svg><use href="#ico-pause"/></svg></button>
+   <i class="split"></i>
+   <div class="rates nums" role="group" aria-label="太阳系时间流速">
+    <button id="slower" title="减速 (−)" aria-label="减速"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <button id="speed" title="与太阳系同步的时间流速" aria-expanded="false" aria-controls="speeds"><span></span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button id="faster" title="加速 (+)" aria-label="加速"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+    <div id="speeds" role="group" aria-label="设置时间流速" hidden></div>
+   </div>
+  </div>
+  <div class="tools" role="group" aria-label="显示选项">
+   <button id="trails" aria-pressed="true" title="显示或隐藏轨迹 (T)" aria-label="轨迹"><svg><use href="#ico-trail"/></svg><span>轨迹</span></button>
+   <button id="labels" aria-pressed="true" title="显示或隐藏标注 (L)" aria-label="标注"><svg><use href="#ico-label"/></svg><span>标注</span></button>
+   <i class="split"></i>
+   <button id="home" aria-label="复位视角" title="复位视角 (0)"><svg><use href="#ico-target"/></svg></button>
+  </div>
+ </footer>
+ <div id="message" role="status" class="glass"></div>
+</main>
+<dialog id="note" class="glass">
+ <button id="closeNote" class="round" aria-label="关闭"><svg><use href="#ico-close"/></svg></button>
+ <h2>模拟说明</h2>
+ <h3>比邻星 · 三体模拟</h3>
+  <p>比邻星是这段虚构模拟在银河地图上的入口。三颗恒星和岩质行星按自设初始条件运动，轨道与纪元仅用于演示。金色太阳按星表中比邻星到太阳的方向定位，光晕经过放大。</p>
+  <p>对准「太阳」向前滚动或张开双指可以飞回太阳系，也可以直接点击它。太阳在视野外时点方向提示或按 G 转向太阳。对准空白处向后滚动即可退回星图。</p>
+  <p>点左上角返回比邻星附近。在全景按 Esc 也可返回。跟随天体时，第一次按 Esc 先回到三体全景。</p>
+ <p>三颗恒星相互牵引，行星可能暂时环绕其中一颗，随后被另一颗捕获。青色线记录行星经过的位置，行星标注显示最近的恒星及距离。天体离开画面后仍会继续运动，可能折返，也可能远去。</p>
+ <section class="era-guide">
+  <h3>怎样判断纪元</h3>
+  <p>每隔约 0.18 个模拟日，根据实时轨道更新一次。起点之前的 30 天由同一组初始条件反算。持续时间从本次演算开始或最近一次纪元变化起算。</p>
+  <p><b>恒纪元</b>　近 30 天内，同一颗恒星的引力占比始终不低于 65%，行星相对它的两体轨道能量始终为负，且总辐照峰谷比不超过 1.75。</p>
+  <p><b>乱纪元</b>　若主导恒星更替、引力占比跌破 60%、两体轨道能量不再为负，或峰谷比超过 2，就退出恒纪元。进入和退出采用不同门槛，减少反复切换。</p>
+  <p>引力占比为该星对行星的引力大小除以三颗恒星各自引力大小之和。总辐照按 A、B、C 的光度权重（2.8、2.4、0.32）分别除以它们到行星的距离平方后相加。曲线右端代表当前，峰谷比为最高值除以最低值。</p>
+  <p>这些阈值用于模拟小说中的纪元。它们只描述近期轨道和光照，无法确定地表温度或长期稳定性。</p>
+ </section>
+ <h3>等比模式</h3>
+ <p>按 S 或点击右上角的「等比」切换显示比例。三颗恒星的模型半径分别为太阳的 4、1.8、0.65 倍，行星采用地球赤道半径。</p>
+ <label class="scale-setting"><input type="checkbox" id="boostStars" checked><span>等比全景放大恒星</span><output class="nums" id="boostValue" for="boostStars"></output></label>
+ <p>开启后，全景里的三颗恒星按同一倍数放大，行星大小与轨道不变。关闭后，天体直径与轨道距离使用相同的比例。小到看不清轮廓的天体显示为光点。</p>
+ <h3>观察星系</h3>
+ <p>移动鼠标可看到轻微视差。拖动环视星空，按 0 回到银心方向。滚动滚轮可围绕鼠标位置缩放，双指捏合时以两指中点为中心。指向行星或「三体行星」标注，向上滚动可贴近地表，拖动可环看地貌，反向滚动可退回全景。点选天体或标注即可跟随，按 P 聚焦行星。双击空白处可回到全景。点击纪元名称可展开或收起说明。按 H 隐藏界面，轻点画面恢复。</p>
+ <h3>控制时间</h3>
+ <p>三体模拟与太阳系共用时钟、暂停状态和时间流速。实时 1× 时每秒只过去一秒。点底部流速选择「3 天 / 秒」等档位可观察轨道运动。空格键暂停或继续，减号和加号调速。按 R 换一组初始条件，按 Shift + R 重放本次初值，二者均保留太阳系当前时间。轨迹记录天体经过的位置，初始轨迹由反向积分得到。</p>
+ <small>采用牛顿引力和四阶辛积分。行星受三颗恒星吸引，忽略它对恒星的反作用。M☉ 为太阳质量，AU 为天文单位。半径换算采用<a target="_blank" rel="noopener noreferrer" href="https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7">国际天文学联合会的标称值</a>，颜色与大气为艺术模拟。地表近景根据月球数据分层合成，夜面使用少量补光。<br>背景采用 NASA 科学可视化工作室的 <a target="_blank" rel="noopener noreferrer" href="https://science.nasa.gov/svs/deep-star-maps-2020/">Deep Star Maps 2020</a>（Ernie Wright，含 ESA / Gaia 数据）。为便于观察，适当突出银心方向的亮度。恒星和行星纹理来自 <a target="_blank" rel="noopener noreferrer" href="https://science.nasa.gov/svs/stereosdo-around-the-sun-for-81-days/">STEREO / SDO 太阳观测</a>及 <a target="_blank" rel="noopener noreferrer" href="https://science.nasa.gov/svs/cgi-moon-kit/">LRO 月球地形</a>。</small>
+</dialog>

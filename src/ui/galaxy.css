@@ -1,0 +1,116 @@
+body.cosmic :is(.frames,#scale,.dock:not(#tripControls),#fly,#outerInfo,#distanceGuide,#marsReference,#earthZoom,.view .separator),
+body.immersive #galaxyPins{display:none!important}
+#tripTitle{position:absolute;left:50%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
+#tripTitle strong{font-size:21px;letter-spacing:.17em;font-weight:500}
+#tripTitle small{font-size:12px;letter-spacing:.06em;color:#c4d2e5}
+#tripControls{padding:6px 8px;gap:6px;background:linear-gradient(120deg,#101724df,#080f19da);width:min(445px,calc(100vw - 422px))}
+#tripControls .icon{width:38px;height:38px}
+#tripControls .icon svg{width:18px;height:18px}
+#tripPlay{color:#161411;background:var(--amber)}
+#tripExit{color:#c5cfdf}
+#tripPace{font-size:13px;font-variant-numeric:tabular-nums;color:#ffdfa8;width:36px;border-radius:18px}
+#tripPace:hover{background:#fff1}
+#tripStops{position:relative;display:flex;flex:1;align-items:center;justify-content:space-between;--gap:calc(50% / var(--stops))}
+#tripStops:before{content:"";position:absolute;left:var(--gap);right:var(--gap);top:50%;height:1px;background:linear-gradient(90deg,#e8be7b var(--step),#51677f var(--step))}
+#tripStops button{position:relative;height:39px;width:calc(100% / var(--stops));border-radius:50%}
+#tripStops button:before{content:"";display:block;width:5px;height:5px;box-shadow:0 0 0 2px #101726;background:#90a0b7;border-radius:50%}
+#tripStops button[aria-current=true]:before{background:var(--amber);box-shadow:0 0 0 4px #151b23,0 0 0 5px #f6d3989c,0 0 16px #fac076}
+#tripStops button span{display:none;position:absolute;bottom:calc(100% + 13px);padding:7px 12px;background:#060b14dc;border:1px solid var(--line);border-radius:16px;font-size:12px;color:#ffdea8}
+#tripStops button:focus-visible span{display:block}
+@media(hover:hover){#tripStops button:hover span{display:block}#tripStops button:hover:before{background:#ffe7b9}}
+#galaxyPins{pointer-events:none;position:fixed;inset:0;color:#deebf9;font-size:13px;letter-spacing:.08em;text-shadow:0 0 3px #000,0 0 6px #000,0 2px 8px #000}
+#galaxyPins small:empty{display:none}
+#galaxyPins>div{position:absolute;left:0;top:0;white-space:nowrap}
+#galaxyPins .caption{position:absolute;display:grid;gap:2px}
+#galaxyPins small{font:11px "Segoe UI","Microsoft YaHei",sans-serif;color:#b7c7de;letter-spacing:.04em}
+#galaxyPins .solarMark{color:#ffe7ac;font-size:15px;font-weight:600}
+#galaxyPins .solarMark small{color:#ffdaa1;white-space:pre;line-height:1.5}
+.cosmic #labels .name{pointer-events:none}
+#galaxyPins .solarMark:before{content:"";position:absolute;left:-7px;top:-7px;width:12px;height:12px;border:1px solid #ffdf9fdb;border-radius:50%;box-shadow:0 0 6px #7a4219}
+#galaxyPins .leaderLine{height:1px;position:absolute;top:0;left:0;transform-origin:left center;background:currentColor;opacity:.7;box-shadow:0 0 2px #040818}
+#galaxyPins .armLabel{font-size:13px;letter-spacing:.22em;color:#b1d4fa}
+#galaxyPins .external{color:#e5eeff;font-size:13px;letter-spacing:.06em}
+#galaxyPins .external small{color:#a3bddf}
+#galaxyPins .external .leaderLine{color:#99b4d5}
+#galaxyPins .milestone{color:#deedff}
+#galaxyPins .milestone:before{content:"";position:absolute;top:-3px;left:-3px;width:5px;height:5px;border:1px solid #d5eaff;border-radius:50%;background:#a4d9ff;box-shadow:0 0 8px 2px #5ca6ffb0,0 0 18px 6px #4989ff40}
+#galaxyPins [data-pin=onc]:before{background:#ffbed2;box-shadow:0 0 10px 3px #ff779a9c}
+#galaxyPins .tripScale b{display:block;font-size:12px;color:#e6eefb;font-weight:400;margin-bottom:7px}
+#galaxyPins .tripScale{position:absolute;bottom:calc(var(--bottom) + 92px);left:calc(var(--gutter) + env(safe-area-inset-left));color:#c9d3e3;font-size:11px;letter-spacing:.07em}
+.tripScale i{display:block;height:5px;border:solid #c9d3e3ab;border-width:0 1px 1px;margin-top:4px}
+.tripScale em{display:block;font:inherit;color:#f8d599;margin:0 0 7px}
+#galaxyPins .tripScale.right{left:auto;right:var(--gutter);text-align:right}
+.tripScale section{display:flex;gap:5px;margin-top:10px}
+.tripScale button{font-size:11px;padding:0 9px;border-radius:15px;border:1px solid #b4c2df38;background:#0b1322bc;height:27px;pointer-events:auto}
+.tripScale button:hover{color:var(--amber);background:#151d29}
+#groupRuler{position:absolute;inset:0;width:100%;height:100%;stroke-width:1;stroke:#ecce93a3;fill:none}
+#groupRuler path:first-child{stroke:#c2d5e56b;stroke-dasharray:3 4}
+@media(max-width:700px),(max-height:500px){
+  .tripScale button{padding-inline:6px;font-size:10px}
+  .tripScale section{margin-top:6px}
+  #galaxyPins .tripScale{font-size:10px}
+  #galaxyPins .tripScale b{font-size:11px;margin-bottom:3px}
+}
+@media(max-height:670px){
+  .tripScale i,.tripScale>span{display:none}
+}
+@media(max-height:670px) and (max-width:700px) and (min-height:501px){
+  #galaxyPins .tripScale{bottom:calc(var(--bottom) + 126px)}
+}
+@media(max-width:910px){
+  #tripControls{width:calc(100vw - 383px)}
+  #tripTitle small{font-size:11px}
+}
+@media(max-width:780px),(max-height:500px){
+  .cosmic header{justify-content:flex-end}
+  #tripTitle{left:0;transform:none;text-align:left;gap:3px}
+  #tripTitle strong{font-size:17px}
+  #tripTitle small{font-size:10px;letter-spacing:0}
+  #tripControls{gap:0;padding:3px 5px}
+  #galaxyPins{font-size:12px}
+  #galaxyPins .armLabel{font-size:11px;letter-spacing:.12em}
+  #galaxyPins :is(.milestone,.external){font-size:12px}
+  #galaxyPins .solarMark{font-size:13px}
+  #galaxyPins small{font-size:10px}
+}
+@media(max-width:700px) and (min-height:501px){
+  #tripControls{width:min(390px,100%);padding:6px}
+  #tripTitle{top:56px;left:50%;transform:translateX(-50%);text-align:center;gap:5px}
+  #tripTitle small{font-size:11px}
+  .cosmic header{justify-content:center}
+  .cosmic header nav{gap:clamp(0px,calc(12vw - 39px),8px)}
+  #galaxyPins .tripScale{bottom:calc(var(--bottom) + 143px)}
+}
+@media(max-height:500px){
+  #tripControls{width:clamp(224px,calc(100vw - 325px),375px)}
+  #tripControls .icon{width:31px;height:31px}
+  #tripStops button{height:32px}
+  #galaxyPins .tripScale{bottom:calc(var(--bottom) + 53px)}
+}
+@media(max-height:500px) and (max-width:600px){
+  .cosmic #calendar,#tripTitle small{display:none}
+  .cosmic .view{margin-left:auto}
+  #tripControls{width:min(68vw,305px);left:0;transform:none}
+}
+@media(max-width:365px),(max-height:500px){
+  #tripControls .icon{width:29px;height:32px}
+  #tripPace{width:32px;font-size:11px}
+  #galaxyPins .tripScale b{margin-bottom:3px;font-size:10px}
+}
+#galaxyPins [data-pin=star0] button{height:auto;justify-content:stretch;letter-spacing:inherit;text-shadow:inherit;color:#f4e3c8;line-height:1.4}
+#galaxyPins [data-pin=star0] button:disabled{pointer-events:none;opacity:1}
+#galaxyPins [data-pin=star0] button:before{content:"";position:absolute;inset:-10px -3px}
+#galaxyPins [data-pin=star0] button>span:after{content:"三体 ›";display:inline-block;margin-left:5px;font:11px "Microsoft YaHei",sans-serif;letter-spacing:0;color:#f1c582}
+#galaxyPins [data-pin=star0] button:hover>span{color:var(--amber)}
+#galaxyPins [data-pin=star0] button:hover>span:after{color:#fff}
+#proximaView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;overflow:hidden;border:none;padding:0;margin:0;color:var(--ink)}
+#proximaView::backdrop{background:transparent}
+body.inProxima>:not(#stage,#proximaView,#loading),body.inProxima #stage>:not(#sky){opacity:var(--map-ui)!important}
+#proximaFlight{position:fixed;inset:0;z-index:8;touch-action:none}
+#proximaFlight span{position:absolute;top:60%;left:50%;transform:translateX(-50%);color:var(--ink)}
+#proximaFlight button{position:absolute;top:var(--top);left:var(--gutter);width:40px;border-radius:50%;background:#080e18ae;color:var(--amber);border:1px solid var(--line)}
+#galaxyPins [data-pin=star0] button{touch-action:none}
+#galaxyPins [data-pin=core] button{height:auto;justify-content:stretch;color:#fff0d7;letter-spacing:inherit;text-shadow:inherit}
+#galaxyPins [data-pin=core] button:before{content:"";position:absolute;inset:-9px -4px}
+#galaxyPins [data-pin=core] button span:after{content:" ›";color:#f4c982}
+#galaxyPins [data-pin=core] button:hover{color:var(--amber)}
