@@ -352,7 +352,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     if(core&&milkyLabel>0){
       // Keep the caption and its short leader outside the resolved disc.
       const radius=50000*pose.f/core[2];
-      label('mw',core,'银河系','约 10 万光年宽',milkyLabel*home,'external',1,radius);
+      label('mw',core,'银河系','约 10 万光年宽',milkyLabel*smoothstep(radius,1.6,3.4),'external',1,radius);
     }
     label('core',core,nearCore?'人马座 A*':'银心','',Math.max(nearCore?1:0,smoothstep(distance,17000,44000))*(1-local)*smoothstep(pose.coreRadii,680,2800),'nucleus',left?1:-1);
     if(distance>18000)for(const member of model.companions){
@@ -361,7 +361,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       if(!centre||alpha<.19)continue;
       const size=radius*pose.f/centre[2];
       const brightness=smoothstep(distance,18000,56000)*smoothstep(alpha,.19,.74)*
-        (id==='lmc'||id==='smc'?1-group:home);
+        (id==='lmc'||id==='smc'?1-group:id==='m31'?smoothstep(size,3,6):home);
       const away=centre[0]<w*.5&&!(id==='smc'&&w<h&&!narrowMap||id==='m31'&&w<h&&group>.5)?-1:1;
       label(id,centre,name,'约 '+farDistance(range),brightness,'external',away,size);
     }

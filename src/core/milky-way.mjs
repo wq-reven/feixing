@@ -225,11 +225,52 @@ function companions(group,material){
       m.body.add(points);
     }
   }
+  // Hand each shrinking volume to a filtered point at the very same centre.
+  const centres=[new T.Vector3(0,0,-R0),...members.map(m=>m.pos)];
+  const dots=new T.BufferGeometry().setFromPoints(centres);
+  const extent=new T.BufferAttribute(new Float32Array(2*centres.length),2);
+  dots.setAttribute('extent',extent);
+  const compact=new T.Points(dots,new T.ShaderMaterial({...additive,uniforms:{dpr:material.dpr},
+    vertexShader:`
+      uniform float dpr;
+      attribute vec2 extent;
+      varying vec3 spot;
+      void main(){
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=ceil((3.*extent.x+5.)*dpr);
+        spot=vec3(extent,gl_PointSize/dpr);
+      }`,
+    fragmentShader:`
+      varying vec3 spot;
+      void main(){
+        vec2 p=(gl_PointCoord-.5)*spot.z;
+        float q=dot(p,p),r2=spot.x*spot.x;
+        float core=.91*r2/(r2+.65)*exp(-q/(.5+.055*r2));
+        float halo=.24*r2/(r2+1.6)*exp(-q/(.6+.34*r2));
+        gl_FragColor=vec4(vec3(1.,.87,.76),spot.y*(core+halo));
+      }`}));
+  compact.frustumCulled=compact.visible=false;
+  compact.renderOrder=-16.4;
+  group.add(compact);
   const eye=new T.Vector3(),frustum=new T.Frustum(),bound=new T.Sphere();
-  function update(camera,origin,focal,clip,fade){
+  const view=new T.Matrix4(),point=new T.Vector3();
+  function volumeWeight(index,radius,focal,alpha){
+    const depth=-point.copy(centres[index]).applyMatrix4(view).z/milkyUnit;
+    const px=radius*focal/Math.max(1,depth);
+    const resolved=smoothstep(px,2.5,7);
+    const weight=alpha*(1-resolved);
+    extent.setXY(index,weight>0?px:0,weight);
+    if(weight>.001)compact.visible=true;
+    return alpha*resolved;
+  }
+  function update(camera,origin,focal,clip,fade,home){
+    view.multiplyMatrices(camera.matrixWorldInverse,group.matrix);
+    compact.visible=false;
+    const discWeight=volumeWeight(0,50000,focal,home);
     if(fade>0)frustum.setFromProjectionMatrix(clip);
     eye.copy(camera.position).sub(origin).applyQuaternion(galacticInverse).divideScalar(milkyUnit);
-    for(const member of members){
+    for(let i=0;i<members.length;i++){
+      const member=members[i];
       const {pos,radius,inverse,body,u}=member;
       // Distant galaxies are progressively obscured when the sightline
       // crosses the Milky Way. The foreground Clouds keep their own parallax.
@@ -237,15 +278,17 @@ function companions(group,material){
       const r=t>0&&t<1?Math.hypot(eye.x+t*(pos.x-eye.x),eye.z+t*(pos.z-eye.z)+R0):Infinity;
       const range=eye.distanceTo(pos);
       u.pixels.value=radius*focal/Math.max(range,1);
-      member.alpha=u.weight.value=fade*(.035+.965*smoothstep(r,23500,54000))*
-        (1-smoothstep(range,7000000,25000000));
-      body.visible=member.alpha>.001;
+      member.alpha=fade*(.035+.965*smoothstep(r,23500,54000));
+      u.weight.value=volumeWeight(i+1,radius,focal,member.alpha);
+      body.visible=u.weight.value>.001;
       // Pixel size alone also selects large companions *behind* the eye.
       // Cull their 56k point sets in the same coordinate system as the disc.
       if(member.knots)member.knots.visible=body.visible&&u.pixels.value>65&&
         frustum.intersectsSphere(bound.set(pos,radius*1.21));
       if(body.visible)u.viewer.value.subVectors(eye,pos).applyQuaternion(inverse).divideScalar(radius);
     }
+    if(compact.visible)extent.needsUpdate=true;
+    return discWeight;
   }
   return {members,update,install,useSurvey(texture){survey.value=texture;observed.value=1}};
 }
@@ -410,7 +453,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     const fromProxima=arriving?1-smoothstep(pose.solarArrival,.66,.95):smoothstep(exposure.inbound.value,.05,.42);
     marker(visible*(1-smoothstep(sunSize,1.45,5.8))*pose.sunMarkerWeight*Math.max(strength,fromProxima),
       T.MathUtils.lerp(64-41*smoothstep(Math.log10(span),1,10),46,fromProxima));
-    galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-.65*smoothstep(pose.mapLevel,6.9,7.96))*
+    galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-smoothstep(pose.mapLevel,6.9,8.35))*
       (1-smoothstep(pose.fieldMpc,5,34)),density);
     if(!ready)return;
     if(!iceWarmed&&ly<15){
@@ -421,14 +464,14 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       Promise.all(previews.map(map=>upload(map,()=>true)))
         .catch(()=>console.warn('冰岩纹理将在靠近时上传'));
     }
-    neighbours.update(camera,origin,f,lastClip,pose.neighbourWeight);
     outerField?.update(pose);
     // Resolve the overexposed centre into individual stars before it
     // fills the field. Environment span here remains heliocentric.
     const resolve=1-smoothstep(pose.coreDistance,5000,33000);
-    const fade=local*(1-pose.skyWeight)*
-      (.016+.984*outer*(1-.63*resolve))*smoothstep(pose.coreDistance,.16,1.)*
-      (1-smoothstep(pose.coreDistance,12000000,28000000));
+    const survey=1-smoothstep(pose.fieldMpc,5,36);
+    const home=local*(1-pose.skyWeight)*
+      (.016+.984*outer*(1-.63*resolve))*smoothstep(pose.coreDistance,.16,1.);
+    const fade=neighbours.update(camera,origin,f,lastClip,pose.neighbourWeight*survey,home*survey);
     // The projected area of the disc shrinks rapidly towards an edge-on
     // view. Keep bright individual tracers from washing out the dust lane.
     const angle=Math.abs(Math.sin(pose.pitch)),wide=smoothstep(ly,960,17000);
@@ -504,7 +547,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     if(pose.sunMarkerWeight>0)test(zero,tolerance+2);
     if(range<480)for(const item of names.values())test(item.pos,tolerance);
     if(range>5000){
-      if(pose.coreDistance<20000000)test(centre,tolerance+3);
+      if(pose.fieldMpc<36&&50000*f/pose.coreDistance>.75)test(centre,tolerance+3);
       if(neighbours)for(const item of neighbours.members)if(item.alpha>.03)
         test(item.pos,Math.max(tolerance,item.radius*f/from.distanceTo(item.pos)));
     }

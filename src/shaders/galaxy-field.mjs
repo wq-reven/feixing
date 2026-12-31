@@ -2,7 +2,7 @@ import {galaxyLight} from './galaxy-light.mjs';
 
 // Each instance has a fixed position and spin axis. Project its disc into
 // the current view, including its thickness when the sightline is edge-on.
-// Pixel floors are for visibility only and do not move the galaxy centre.
+// Subpixel sources contribute in proportion to their projected area.
 export const fieldVS=`
 attribute vec3 centre,axis;
 attribute vec4 profile;
@@ -11,7 +11,7 @@ attribute float accent;
 attribute float smallGain;
 uniform vec2 smallLight;
 uniform vec3 highlights[HIGHLIGHT_COUNT];
-uniform float unitLy,focal,level,fieldWeight;
+uniform float unitLy,focal,level,fieldWeight,homeDepth;
 uniform vec4 departurePlane;
 uniform int namedStart,needleIndex;
 uniform float needleBlend;
@@ -40,7 +40,7 @@ void main(){
   float distanceLy=length(eye.xyz/unitLy);
   float mly=distanceLy*.000001;
   float physical=profile.x*focal/depth;
-  float unit=clamp(min(screen.x,screen.y)/830.,.57,1.22);
+  float front=1.-smoothstep(.65,1.,depth/max(1.,homeDepth));
   float nearEye=1.-smoothstep(2.8,10.,mly);
   // Classify the fixed catalogue once in the departure frame. The
   // frustum admits passing galaxies naturally. Nothing in the rear
@@ -51,7 +51,7 @@ void main(){
   float light=1.-.57*smoothstep(18.,65.,mly);
   float visibility=local?1.:accent>.5?focus.y:light*mix(.055,1.,max(along,nearEye));
   float companion=smallGain>0.?smallLight.x:smallGain<0.?smallLight.y:0.;
-  visibility=mix(visibility,max(visibility,1.-.38*smoothstep(55.,140.,mly)),companion);
+  visibility=mix(visibility,max(visibility,.52*light),companion);
   // Match galaxyScale. The foreground resolves well before closest
   // approach. Unresolved satellites stay on the faint background layer.
   float lift=1.+smoothstep(.18,4.,mly)*1.3+smoothstep(4.,17.,mly)*.76;
@@ -59,15 +59,14 @@ void main(){
   float falloff=(1.-.60*smoothstep(5.,19.,mly))*(1.-smoothstep(21.,40.,mly));
   lift+=layer*falloff*2.68*mly/(1.+.23*mly);
   float middle=along*smoothstep(.48,.89,power)*smoothstep(2.,7.,mly);
-  lift=accent>.5?lift*focus.x:faint?lift:lift+.44*mly*middle/(1.+.043*mly);
-  if(accent<.5&&!faint)lift=1.+(lift-1.)*(.4+.6*smoothstep(5.,12.,length(centre-virgo)*.000001));
-  lift+=abs(smallGain)*companion*smoothstep(1.5,5.,mly);
-  float radius=physical*(local?1.:lift)*mix(.54,1.,visibility);
+  if(!faint)lift+=.44*mly*middle/(1.+.043*mly);
+  float spacing=faint?1.:.4+.6*smoothstep(5.,12.,length(centre-virgo)*.000001);
+  lift=accent>.5?focus.x*mix(.54,1.,visibility):1.+(lift-1.)*front*spacing;
+  float radius=physical*(local?1.:lift);
   if(local)radius=min(radius,18.+max(0.,radius-18.)*smoothstep(60.,200.,radius));
-  float spread=.66+.54*fract(profile.w*97.);
-  float minimum=local?2.1+4.8*power:spread*(faint?1.9+4.1*power:2.+7.9*power);
-  float floorPx=unit*minimum;
-  radius=sqrt(radius*radius+floorPx*floorPx);
+  float area=radius*radius;
+  radius=sqrt(area+.64);
+  opacity*=area/(area+.64);
   float fade=local?1.-smoothstep(3.2,8.5,mly):
     1.-smoothstep(mix(16.,48.,power),mix(80.,172.,power),mly);
   opacity*=fade*smoothstep(.45,2.4,distanceLy/profile.x);

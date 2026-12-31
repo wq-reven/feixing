@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {R0} from './cosmic-zoom.mjs';
 import {landmarks,localDwarf,recordBytes,sharedDepth,virgoCentre} from '../astronomy/galaxy-field.mjs';
 import {fieldVS,fieldFS} from '../shaders/galaxy-field.mjs';
 import {groupVS} from '../shaders/local-group.mjs';
@@ -168,7 +169,7 @@ export function galaxyField(group,buffer,unitLy,screen,material){
   const uniforms={...material,unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,
     needleIndex:{value:namedStart+needle.index},needleBlend:{value:0},needleAxis:{value:measured},virgo:{value:virgoCentre},
     departurePlane:{value:new T.Vector4()},highlights:{value:params},smallLight:{value:new T.Vector2()},
-    namedStart:{value:namedStart},fieldWeight:{value:1}};
+    namedStart:{value:namedStart},fieldWeight:{value:1},homeDepth:{value:0}};
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,defines:{HIGHLIGHT_COUNT:entries.length},vertexShader:fieldVS,fragmentShader:fieldFS,
     transparent:true,depthTest:false,depthWrite:false,blending:T.CustomBlending,
     blendSrc:T.OneMinusDstColorFactor,blendDst:T.OneMinusSrcAlphaFactor,
@@ -177,14 +178,10 @@ export function galaxyField(group,buffer,unitLy,screen,material){
   group.add(mesh);
   const box=new T.BoxGeometry(2.4,2.4,.92),featured=new Map();
   const drawIndex=i=>i<names.length?namedStart+i:i-names.length;
-  // The sign selects the composition. The magnitude is a constant
-  // per-object boost with a cap for the larger survey members.
-  const small=new Float32Array(count),location=new T.Vector3();
+  // Only exposure varies with composition. Keep the survey radii intact.
+  const small=new Float32Array(count);
   for(const [sign,indices] of [[1,widePasses],[-1,tallPasses]]){
-    for(const i of indices){
-      const mly=location.fromArray(pos,3*i).length()*1e-6;
-      small[drawIndex(i)]=sign*(4+.5*Math.min(mly,70))*Math.min(1,36000/profile[4*i]);
-    }
+    for(const i of indices)small[drawIndex(i)]=sign;
   }
   geo.setAttribute('smallGain',new T.InstancedBufferAttribute(small,1));
   entries.sort(([a],[b])=>Number(b===needle.id)-Number(a===needle.id));
@@ -200,18 +197,17 @@ export function galaxyField(group,buffer,unitLy,screen,material){
   }
   geo.setAttribute('accent',new T.InstancedBufferAttribute(slots,1));
   const eye=new T.Vector3(),clip=new T.Vector3(),viewer=new T.Vector3(),inverse=new T.Quaternion();
-  const scaleAt=(i,mly,centre)=>{
+  const foregroundWeight=depth=>1-smoothstep(depth/Math.max(1,uniforms.homeDepth.value),.65,1);
+  const scaleAt=(i,mly,centre,depth)=>{
     const entry=featured.get(i);
+    if(entry)return params[3*entry.slot];
     const plane=uniforms.departurePlane.value;
-    const along=entry?0:smoothstep((centre.dot(plane)+plane.w)/Math.max(1e6,centre.length()),-.54,0);
+    const along=smoothstep((centre.dot(plane)+plane.w)/Math.max(1e6,centre.length()),-.54,0);
     const lift=galaxyScale(mly,profile[4*i+1],i<names.length,along);
-    if(entry)return lift*params[3*entry.slot];
     // Reduce only the extra magnification in the crowded cluster core.
     // This is a property of each catalogue position, fixed throughout the shot.
     const spacing=.4+.6*smoothstep(centre.distanceTo(virgoCentre),5e6,12e6);
-    const gain=small[drawIndex(i)],strength=uniforms.smallLight.value;
-    const extra=Math.abs(gain)*(gain>0?strength.x:strength.y)*smoothstep(mly,1.5,5);
-    return 1+(lift-1)*spacing+extra;
+    return 1+(lift-1)*spacing*foregroundWeight(depth);
   };
   function update(pose){
     const {mapLevel:level,f,camera}=pose;
@@ -219,6 +215,8 @@ export function galaxyField(group,buffer,unitLy,screen,material){
     mesh.visible=level>6.96&&visibility>.001;
     if(!mesh.visible)return;
     uniforms.focal.value=f;
+    eye.set(0,0,-R0).applyMatrix4(group.matrix).applyMatrix4(camera.matrixWorldInverse);
+    uniforms.homeDepth.value=-eye.z/unitLy;
     uniforms.level.value=level;
     const {normal,constant}=pose.departurePlane;
     uniforms.departurePlane.value.set(normal.x,normal.y,normal.z,constant);
@@ -237,10 +235,12 @@ export function galaxyField(group,buffer,unitLy,screen,material){
       const range=eye.length()/unitLy,mly=range*1e-6,r=profile[4*i];
       const strength=flank?flankWeight:i===needle.index&&camera.aspect<1?.72:1;
       const emphasis=pose.needlePass?0:strength*smoothstep(mly,1.5,4)*(1-smoothstep(mly,limit,end));
-      params[slot*3]=1+(gain-1)*emphasis;
+      const scale=galaxyScale(mly,profile[4*i+1],i<names.length);
+      const close=Math.max(emphasis,foregroundWeight(-eye.z/unitLy));
+      params[slot*3]=(1+(scale-1)*close)*(1+(gain-1)*emphasis);
       const light=(1-.57*smoothstep(mly,18,65))*(flank?.055+.945*strength:1);
       params[slot*3+1]=light;
-      const radius=r*scaleAt(i,mly,centre)*(.54+.46*light);
+      const radius=r*params[slot*3]*(.54+.46*light);
       const alpha=eye.z<0?visibility*smoothstep(level,7.04,7.96)*smoothstep(range/r,.45,2.4)*light:0;
       const blend=update(viewer,range,radius,f,alpha*(i===needle.index?.9:.96),screenAxis);
       params[3*slot+2]=blend;
@@ -251,7 +251,7 @@ export function galaxyField(group,buffer,unitLy,screen,material){
       const depth=-eye.z/unitLy,range=eye.length()/unitLy;
       item.alpha=depth>0?visibility*(item.local?smoothstep(level,6.96,7.42)*(1-smoothstep(level,8.07,8.48)):
         smoothstep(level,7.04,7.96))*smoothstep(range/item.radius,.45,2.4):0;
-      const lift=item.local?1:scaleAt(item.index,range*1e-6,item.pos);
+      const lift=item.local?1:scaleAt(item.index,range*1e-6,item.pos,depth);
       item.size=depth>0?f*item.radius*lift/depth:0;
     }
   }
@@ -272,7 +272,7 @@ export function galaxyField(group,buffer,unitLy,screen,material){
       const d=Math.hypot((clip.x+1)*.5*w-x,(1-clip.y)*.5*h-y);
       if(d>score)continue;
       if(z>70000000||local&&z>8000000)continue;
-      const lift=local?1:scaleAt(i,eye.length()/unitLy*1e-6,clip.fromArray(pos,3*i));
+      const lift=local?1:scaleAt(i,eye.length()/unitLy*1e-6,clip.fromArray(pos,3*i),z);
       if(d>Math.max(touch?9:4,profile[4*i]*f/z*lift))continue;
       score=d;hit=i;
     }
