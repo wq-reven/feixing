@@ -28,7 +28,7 @@ void main(){
 }`;
 const ringFS=`uniform sampler2D ringmap;
 uniform vec3 sunward,eye;
-uniform float polar,ringTime;
+uniform float polar,ringTime,passLight;
 varying vec3 pos;
 ${satelliteShadows}
 ${ringProfile}
@@ -62,10 +62,15 @@ void main(){
   float contrast=coarse*ripples+wake;
   float icy=smoothstep(.36,.87,density);
   vec3 rgb=mix(band.rgb,vec3(dot(band.rgb,vec3(.33,.51,.16))),.31);
+  if(passLight>0.){
+    vec3 zone=texture2D(ringmap,vec2(u,.5),2.20).rgb;
+    rgb+=clamp(band.rgb-zone,vec3(-.076),vec3(.076))*.94;
+  }
   rgb*=mix(vec3(1.86,1.71,1.56),vec3(1.91,1.91,1.97),icy)*light*(1.+contrast);
   rgb*=mix(1.32-.76*density,1.+.12*opposition,lit);
   rgb+=vec3(1.,.857,.68)*scatter*shadow*(.76-.63*density);
   rgb+=vec3(.94,.89,.81)*shadow*(.042+.103*icy);
+  rgb*=1.+passLight*.14*(density-.47);
   vec3 excess=max(vec3(0.),rgb-.68);
   rgb-=excess*excess/(excess+.32);
   float tau=density*(.97+.39/max(.071,abs(sight.y)));

@@ -127,10 +127,13 @@ export function stellarFlight(){
     const bg=localSky?.bg??localLens(w,h);
     const x=lerp(lerp(pose.x,.5,centre),.5-bg.x/(2*bg.w),arc);
     const y=lerp(lerp(pose.y,.5,centre),.5+bg.y/(2*bg.h),arc);
-    const f=lerp(pose.skyFocal,h/(2*bg.h),arc);
+    // Enter with the map and sky lenses exactly as they were on screen.
+    const f=lerp(pose.f,h/(2*bg.h),arc);
+    const sky=lerp(pose.skyFocal,h/(2*bg.h),arc);
     pose.skyWeight=lerp(pose.skyWeight,1,smoothstep(progress,.06,.59));
     pose.proximaProgress=progress;
     setLens(pose,x,y,f,h);
+    pose.skyFocal=sky;
     locateSun(camera,size);
     remember(pose,size);
   }

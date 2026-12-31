@@ -3,7 +3,7 @@
 export function motionResolution(renderer,dpr){
   let width,height,native,preferred,minimum,ratio,active=false;
   let elapsed=0,frames=0,late=0,settle=0,steady=0;
-  let playback,pressure=0;
+  let playback,pressure=0,recovery=0,cooldown=0;
   function apply(value){
     if(value===ratio)return false;
     ratio=dpr.value=value;
@@ -18,10 +18,10 @@ export function motionResolution(renderer,dpr){
     // No resolution change for ordinary displays unless they miss frames.
     preferred=native>budget*1.15?budget:native;
     minimum=Math.min(preferred,Math.max(.55,Math.sqrt(720000/pixels)));
-    active=false;ratio=null;steady=pressure=0;playback=native;
+    active=false;ratio=null;steady=pressure=recovery=cooldown=0;playback=native;
     apply(native);
   }
-  function update(dt,moving,playing,activeSunRadius=0,adaptive=false,transition=false){
+  function update(dt,moving,playing,activeSunRadius=0,adaptive=false,transition=false,betweenPasses=false){
     // Learn a playback budget while exploring the local system. Keep it
     // across short gestures. A pause restores the requested still resolution.
     if(!adaptive)playback=native;
@@ -47,7 +47,7 @@ export function motionResolution(renderer,dpr){
     }
     if(!active){
       active=true;
-      elapsed=frames=late=0;
+      elapsed=frames=late=recovery=cooldown=0;
       // A large EUV disk plus its corona can cover most of a dense
       // framebuffer. Reserve fill rate for the changing limb on a drag.
       const largeSun=activeSunRadius*native>336;
@@ -59,6 +59,18 @@ export function motionResolution(renderer,dpr){
       return changed;
     }
     if(settle>0){settle--;return false}
+    // The whole tour is a single gesture. A slow first upload over the
+    // ice should not leave the Moon and every later planet at reduced
+    // resolution. Only try a step back up in an open stretch of sky.
+    cooldown=Math.max(0,cooldown-dt);
+    if(betweenPasses&&cooldown===0&&ratio<preferred-.01&&dt>0){
+      recovery=Math.max(0,recovery+(dt<.020?dt:-Math.min(.32,dt*5)));
+      if(recovery>1.35){
+        elapsed=frames=late=recovery=0;
+        cooldown=6;settle=4;
+        return apply(Math.min(preferred,ratio/.82));
+      }
+    }else recovery=0;
     // A short fly-to is also a burst of texture uploads. Avoid reallocating
     // the buffer twice for a transient miss at ordinary desktop resolutions.
     if(transition&&native===preferred)return false;
@@ -73,6 +85,7 @@ export function motionResolution(renderer,dpr){
     const slow=adaptive?late*2>=frames||elapsed/frames>.025:late*4>=frames||elapsed/frames>.0215;
     elapsed=frames=late=0;
     if(!slow)return false;
+    recovery=0;cooldown=Math.max(cooldown,1.1);
     settle=3;
     return apply(Math.max(minimum,Math.min(preferred,ratio*.82)));
   }

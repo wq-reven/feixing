@@ -52,82 +52,156 @@ export function expandSurvey(buffer){
     const n=samples(i);
     hazeCount+=n;speckCount+=n>4?n-2:0;
   }
+  // Group members are fixed 3D samples of the same density field. Keep
+  // them separate from the measured objects and out of catalogue labels.
+  function members(mass,model){
+    return Math.floor((model?23:86)*Math.max(0,(mass-.4)/.6)**3.45);
+  }
+  for(let i=0;i<nodes;i++)speckCount+=members(hubs.light[4*i+1]/255,hubs.light[4*i+2]);
   const fog=layer(hazeCount,true),specks=layer(speckCount);
   const p=hubs.xyz;
+  function associates(dst,a,n,spread,outer){
+    for(let i=0;i<n;i++){
+      const r=spread*(.12+1.21*rnd()**1.53);
+      const x=a.x+r*scatter(),y=a.y+r*scatter(),z=a.z+r*scatter();
+      const flux=(.38+.62*rnd())*(.52+.48*a.mass);
+      put(dst,x,y,z,outer?0:flux,outer?flux:rnd(),rnd(),rnd());
+    }
+  }
+  // Sample each curve as consecutive chords. Both neighbours use the
+  // same endpoint, even on a very thin ridge or an oblique sightline.
+  function strand(dst,points,a,b,n,strength,hue,outer){
+    const x=a.x,y=a.y,z=a.z,u=b.x-x,v=b.y-y,w=b.z-z;
+    const length=Math.sqrt(u*u+v*v+w*w);
+    const amp=length*(outer?.103:.069);
+    const ax=amp*scatter(),ay=amp*scatter(),az=amp*scatter();
+    const bx=.38*amp*scatter(),by=.38*amp*scatter(),bz=.38*amp*scatter();
+    let X=x,Y=y,Z=z;
+    const breadth=length*(.049+.028*rnd());
+    for(let j=1;j<=n;j++){
+      const t=j/n,f=Math.sin(Math.PI*t),g=Math.sin(2*Math.PI*t);
+      const U=x+t*u+ax*f+bx*g,V=y+t*v+ay*f+by*g,W=z+t*w+az*f+bz*g;
+      const cx=(X+U)*.5,cy=(Y+V)*.5,cz=(Z+W)*.5;
+      const along=t-.5/n;
+      const peak=a.mass+(b.mass-a.mass)*along;
+      const width=breadth*(.74+.42*peak)*(.89+.22*rnd());
+      const flux=strength*(.84+.28*rnd())*(.83+.24*peak);
+      const size=outer?Math.min(.96,width/(.046*Math.hypot(cx,cy,cz))):width/5;
+      const light=rnd();
+      const density=outer?light:a.rich+(b.rich-a.rich)*along;
+      const k=put(dst,cx,cy,cz,Math.max(1/255,size),flux,hue,density);
+      dst.axes[k]=U-X;dst.axes[k+1]=V-Y;dst.axes[k+2]=W-Z;
+      X=U;Y=V;Z=W;
+      if(n>4&&j>1&&j<n){
+        const r=width*(.24+1.03*rnd());
+        put(points,cx+r*scatter(),cy+r*scatter(),cz+r*scatter(),
+          outer?0:strength,outer?flux:rnd(),rnd(),rnd());
+      }
+    }
+  }
+  const peaks=Array.from({length:nodes},(_,i)=>{
+    const mass=hubs.light[4*i+1]/255;
+    const rich=hubs.light[4*i+2]?0:smooth((mass-.64)/.30);
+    const a={x:p[3*i],y:p[3*i+1],z:p[3*i+2],mass,rich};
+    associates(specks,a,members(mass,hubs.light[4*i+2]),.58+hubs.light[4*i]/135,false);
+    return a;
+  });
   for(let i=offset;i<buffer.byteLength;i+=6){
     const n=samples(i);if(!n)continue;
-    const a=d.getUint16(i,true)*3,b=d.getUint16(i+2,true)*3;
-    if(a>=p.length||b>=p.length)throw Error('Invalid web node');
-    const x=p[a],y=p[a+1],z=p[a+2],u=p[b]-x,v=p[b+1]-y,w=p[b+2]-z;
-    const length=Math.sqrt(u*u+v*v+w*w);
-    const strength=d.getUint8(i+4)/255;
+    const a=peaks[d.getUint16(i,true)],b=peaks[d.getUint16(i+2,true)];
+    if(!a||!b)throw Error('Invalid web node');
     seed=(i*1193+d.getUint8(i+5))>>>0;
-    // A bent spine, small along-ridge perturbations and off-axis clumps.
-    // No lines face the viewer and there is no time-dependent random seed.
-    const amp=length*.086;
-    const ax=amp*scatter(),ay=amp*scatter(),az=amp*scatter();
-    const bx=.44*amp*scatter(),by=.44*amp*scatter(),bz=.44*amp*scatter();
-    const hue=rnd();
-    for(let j=0;j<n;j++){
-      const t=(j+.5+(rnd()-.5)*.28)/n;
-      const f=Math.sin(Math.PI*t),g=Math.sin(2*Math.PI*t);
-      const s=Math.PI*Math.cos(Math.PI*t),q=2*Math.PI*Math.cos(2*Math.PI*t);
-      const jitter=amp*.084;
-      const cx=x+u*t+ax*f+bx*g+jitter*scatter();
-      const cy=y+v*t+ay*f+by*g+jitter*scatter();
-      const cz=z+w*t+az*f+bz*g+jitter*scatter();
-      const width=length*(.048+.041*rnd())*(.85+.27*strength);
-      const k=put(fog,cx,cy,cz,width/5,strength*(.65+.48*rnd()),hue,rnd());
-      fog.axes[k]=(u+ax*s+bx*q)/n;fog.axes[k+1]=(v+ay*s+by*q)/n;fog.axes[k+2]=(w+az*s+bz*q)/n;
-      if(n>4&&j>0&&j<n-1){
-        const r=width*(.26+.77*rnd());
-        put(specks,cx+r*scatter(),cy+r*scatter(),cz+r*scatter(),strength,rnd(),hue,rnd());
-      }
+    strand(fog,specks,a,b,n,d.getUint8(i+4)/255,rnd(),false);
+  }
+
+  // Extend the reconstructed ridges outwards, starting on the same
+  // boundary peaks. Sampling at constant density per log radius keeps
+  // the distant model affordable. It is illustrative, not a catalogue.
+  seed=872716;
+  const radius=q=>Math.hypot(q.x,q.y,q.z);
+  // Carry the same density peaks through the less complete outer part
+  // of the reconstruction. Do not leave a gap at the survey boundary.
+  const knots=[];
+  for(const q of peaks){
+    const r=radius(q);
+    if(r<205||r>=520)continue;
+    if(r<260?q.mass>.48:rnd()<(.10+.48*q.mass)*Math.min(1,340/r)){
+      knots.push({...q,r});
     }
   }
-  // Outside the reconstruction, use independent statistical volumes. A
-  // knot traces a clump, not an identified galaxy or a measured position.
-  // The coarser volumes represent increasingly smoothed structure. Keep
-  // the same seed and world-space spines when the direction is reversed.
-  function distant(radius){
-    const n=3250,knots=[];
-    while(knots.length<n){
-      const x=2*rnd()-1,y=2*rnd()-1,z=2*rnd()-1;
-      if(x*x+y*y+z*z<1)knots.push({x:x*radius,y:y*radius,z:z*radius,p:rnd(),h:rnd()});
-    }
-    const samples=8,out=layer(n*(4*samples+2),true);
-    const nearest=new Float64Array(4),ids=new Uint32Array(4);
-    for(const [i,a] of knots.entries()){
-      nearest.fill(Infinity);
-      for(let j=0;j<n;j++){
-        if(j===i)continue;
-        const b=knots[j],x=a.x-b.x,y=a.y-b.y,z=a.z-b.z,d=x*x+y*y+z*z;
-        if(d>=nearest[3])continue;
-        let k=3;
-        while(k>0&&d<nearest[k-1]){
-          nearest[k]=nearest[k-1];ids[k]=ids[k-1];k--;
-        }
-        nearest[k]=d;ids[k]=j;
-      }
-      put(out,a.x,a.y,a.z,1,.33+.67*a.p,a.h,rnd());
-      for(const j of ids){
-        const b=knots[j],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
-        if(j<i)continue;
-        const amp=.083*Math.sqrt(dx*dx+dy*dy+dz*dz);
-        const bx=scatter()*amp,by=scatter()*amp,bz=scatter()*amp;
-        const flux=.27+.34*(a.p+b.p)+.16*rnd();
-        for(let k=0;k<samples;k++){
-          const t=(k+.5+.36*(rnd()-.5))/samples,f=Math.sin(t*Math.PI),g=Math.PI*Math.cos(t*Math.PI);
-          const noise=amp*(.065+.24*rnd());
-          const index=put(out,a.x+t*dx+bx*f+noise*scatter(),a.y+t*dy+by*f+noise*scatter(),
-            a.z+t*dz+bz*f+noise*scatter(),.17+.52*rnd(),flux*(.6+.51*rnd()),a.h*(1-t)+b.h*t,rnd());
-          out.axes[index]=(dx+bx*g)/samples;
-          out.axes[index+1]=(dy+by*g)/samples;
-          out.axes[index+2]=(dz+bz*g)/samples;
-        }
-      }
-    }
-    return {...out,radius,xyz:out.xyz.slice(0,3*out.count),axes:out.axes.slice(0,3*out.count),light:out.light.slice(0,4*out.count)};
+  knots.sort((a,b)=>a.r-b.r);
+  const start=knots.findIndex(q=>q.r>=260),number=9100;
+  if(start<8)throw Error('Missing outer survey peaks');
+  for(let i=0;i<number;i++){
+    const r=520*Math.pow(13650/520,(i+rnd())/number);
+    const s=2*rnd()-1,t=rnd()*Math.PI*2,c=r*Math.sqrt(1-s*s);
+    knots.push({r,x:c*Math.cos(t),y:r*s,z:c*Math.sin(t),mass:.26+.73*rnd()**1.7});
   }
-  return {centres,stars,hubs,fog,specks,volumes:[1450,4350,13050].map(distant)};
+  const distance2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;
+  const edges=[],near=new Float64Array(8),ids=new Uint32Array(8);
+  const companions=a=>Math.floor(1+23*a.mass**3.7);
+  let total=knots.length-start;
+  // Every new knot has a path inwards. Reject short triangular detours
+  // and avoid connecting across large voids just to fill the frame.
+  for(let i=start;i<knots.length;i++){
+    const a=knots[i];
+    total+=companions(a);
+    near.fill(Infinity);
+    for(let j=i-1;j>=0;j--){
+      const b=knots[j];
+      if((a.r-b.r)**2>near[7])break;
+      const d=distance2(a,b);
+      if(d>=near[7])continue;
+      let k=7;
+      while(k>0&&d<near[k-1]){near[k]=near[k-1];ids[k]=ids[k-1];k--}
+      near[k]=d;ids[k]=j;
+    }
+    let linked=0;
+    for(let k=0;k<8&&linked<3;k++){
+      const b=knots[ids[k]],length=Math.sqrt(near[k]);
+      if(k>0&&length>.197*a.r)break;
+      let shortcut=false;
+      for(let j=0;j<k;j++){
+        if(distance2(b,knots[ids[j]])<.96*near[k]){shortcut=true;break}
+      }
+      if(shortcut)continue;
+      const n=length<.067*a.r?4:6;
+      const power=(.27+.71*Math.sqrt(a.mass*b.mass))*(1-.53*smooth((length/a.r-.12)/.15));
+      edges.push({i,j:ids[k],n,power});
+      total+=n===4?4:10;
+      linked++;
+    }
+  }
+  const outer=layer(total,true);
+  outer.ranges=[];
+  let e=0;
+  for(let i=start;i<knots.length;i++){
+    const a=knots[i];
+    // The first byte distinguishes compact knots (255), unresolved
+    // clumps (0), and segments whose width scales with distance.
+    put(outer,a.x,a.y,a.z,1,a.mass,rnd(),rnd());
+    associates(outer,a,companions(a),.015*a.r,true);
+    while(e<edges.length&&edges[e].i===i){
+      const {j,n,power}=edges[e++];
+      strand(outer,outer,a,knots[j],n,power,rnd(),true);
+    }
+    if(i%100===0||i===knots.length-1){
+      outer.ranges.push({end:outer.count,min:0});
+    }
+  }
+  // Consecutive blocks are ordered outwards. Compute conservative
+  // bounds from all the samples, including curves that bend inwards.
+  let from=0;
+  for(const block of outer.ranges){
+    let min2=Infinity;
+    for(;from<block.end;from++){
+      const k=3*from;
+      min2=Math.min(min2,outer.xyz[k]**2+outer.xyz[k+1]**2+outer.xyz[k+2]**2);
+    }
+    block.min=Math.sqrt(min2);
+  }
+  for(let i=outer.ranges.length-2;i>=0;i--){
+    outer.ranges[i].min=Math.min(outer.ranges[i].min,outer.ranges[i+1].min);
+  }
+  return {centres,stars,hubs,fog,specks,outer};
 }

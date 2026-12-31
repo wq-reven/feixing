@@ -9,12 +9,13 @@ import {galaxyField} from './galaxy-field.mjs';
 import {horizon} from './horizon.mjs';
 import {cosmicWeb} from './cosmic-web.mjs';
 import {stellarVS,stellarFS} from '../shaders/star-passage.mjs';
+import {fillForeground,foregroundCapacity} from './stellar-foreground.mjs';
 import {galacticCore} from './galactic-core.mjs';
 import {oortCloud} from './oort-cloud.mjs';
 
 const {smoothstep,clamp}=T.MathUtils;
 const galacticInverse=galacticFrame.clone().invert();
-const labels=new Map([[0,'三体系统'],[3,'巴纳德星'],[8,'天狼星'],[20,'南河三'],[4,'沃尔夫 359'],
+const labels=new Map([[0,'三体'],[3,'巴纳德星'],[8,'天狼星'],[20,'南河三'],[4,'沃尔夫 359'],
   [5,'拉兰德 21185'],[12,'天苑四'],[67,'河鼓二'],[166,'织女星']]);
 const variable=value=>({value});
 const additive={transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false};
@@ -110,21 +111,37 @@ function catalogue(data,group,dpr,names,exposure){
   }
   return points(group,'CATALOG',{pos:p,light:c},dpr,exposure);
 }
+function starBuffer(group,kind,dpr,exposure,capacity){
+  const local={pos:new Float32Array(capacity*3),light:new Float32Array(capacity*4)};
+  const draw=points(group,kind,local,dpr,exposure);
+  const {geo}=draw.particles;
+  const attrs=[geo.attributes.stellarPosition,geo.attributes.glow];
+  for(const attr of attrs)attr.setUsage(T.DynamicDrawUsage);
+  function upload(count){
+    for(const attr of attrs){
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,count*attr.itemSize);
+      attr.needsUpdate=true;
+    }
+  }
+  return {local,draw,upload,capacity};
+}
 // The transition shader reaches .52 of the Sun-eye distance. Keep a
 // slightly wider sphere resident, so even a long sideways flight has no
 // popping and only a few thousand instances need to reach the GPU.
 function stellarPassage(data,group,dpr,exposure){
-  const {pos,light,batch}=data,capacity=6144;
-  const local={pos:new Float32Array(capacity*3),light:new Float32Array(capacity*4)};
-  const draw=points(group,'PASSAGE',local,dpr,exposure);
-  const {geo}=draw.particles;
-  const attrs=[geo.attributes.stellarPosition,geo.attributes.glow];
-  for(const attr of attrs)attr.setUsage(T.DynamicDrawUsage);
+  const {pos,light,batch}=data;
+  const {local,draw,upload,capacity}=starBuffer(group,'PASSAGE',dpr,exposure,6144);
+  const close=starBuffer(group,'FLYBY',dpr,exposure,foregroundCapacity);
   const eye=new T.Vector3(),last=new T.Vector3();
   let count=0,radius=0,quality=0;
-  function update(camera,origin,opacity,density){
+  function update(camera,origin,opacity,density,clip){
     eye.subVectors(camera.position,origin).applyQuaternion(galacticInverse).divideScalar(milkyUnit);
     const d=eye.length(),fade=opacity*smoothstep(d,180,365)*(1-smoothstep(d,12400,22600));
+    const weight=opacity*smoothstep(d,4.45,8)*(1-smoothstep(d,12600,22600));
+    const n=weight>.001?fillForeground(close.local,eye,clip,density):0;
+    if(n)close.upload(n);
+    close.draw(d,n?weight:0,n/close.capacity);
     if(fade<=.001){draw(d,0);return}
     if(quality!==density||eye.distanceToSquared(last)>(.028*radius)**2){
       const reach=d*.57,limit=reach*reach;
@@ -141,15 +158,12 @@ function stellarPassage(data,group,dpr,exposure){
           count++;
         }
       }
-      for(const attr of attrs){
-        attr.clearUpdateRanges();
-        attr.addUpdateRange(0,count*attr.itemSize);
-        attr.needsUpdate=true;
-      }
+      upload(count);
     }
     draw(d,fade,count/capacity);
   }
   update.particles=draw.particles;
+  update.close=close.draw;
   return update;
 }
 function sunMarker(group,dpr){
@@ -179,12 +193,12 @@ function sunMarker(group,dpr){
   return (weight,size)=>{pin.visible=weight>.001;opacity.value=weight;diameter.value=size};
 }
 
-function companions(group,clouds,dpr){
+function companions(group,material){
   const bounds=new T.BoxGeometry(2.4,2.4,2.4);
   const survey=variable(null),observed=variable(0);
   const members=localGroup.map((item,kind)=>{
-    const u={viewer:variable(new T.Vector3()),weight:variable(0),kind:variable(kind),clouds,
-      survey,observed,pixels:variable(0),dpr};
+    const u={...material,viewer:variable(new T.Vector3()),weight:variable(0),kind:variable(kind),
+      survey,observed,pixels:variable(0)};
     const body=new T.Mesh(bounds,new T.ShaderMaterial({...additive,side:T.BackSide,uniforms:u,
       vertexShader:groupVS,fragmentShader:groupFS}));
     body.quaternion.copy(item.rotation);
@@ -211,8 +225,7 @@ function companions(group,clouds,dpr){
     }
   }
   const eye=new T.Vector3(),frustum=new T.Frustum(),bound=new T.Sphere();
-  function update(camera,origin,span,focal,clip){
-    const fade=smoothstep(span,6600,40100);
+  function update(camera,origin,span,focal,clip,fade){
     const wideGroup=smoothstep(span,225000,740000);
     if(fade>0)frustum.setFromProjectionMatrix(clip);
     eye.copy(camera.position).sub(origin).applyQuaternion(galacticInverse).divideScalar(milkyUnit);
@@ -299,7 +312,8 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     if(started)return;
     started=true;
     core=galacticCore(scene,textures,u.clouds,dpr,compile);
-    neighbours=companions(group,u.clouds,dpr);
+    const material={clouds:u.clouds,dpr,optical:variable(null),hasOptical:variable(0)};
+    neighbours=companions(group,material);
     marker=sunMarker(group,dpr);
     // Submit the hidden layers while approaching the solar system. The
     // driver can link them without a first-use wait in the middle of a zoom.
@@ -308,16 +322,23 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     disc.visible=disc.frustumCulled=false;disc.renderOrder=-16;
     group.add(disc);
     compile(group);
-    new T.TextureLoader().loadAsync(new URL('../../assets/data/neighbour-light.webp',import.meta.url).href)
-      .then(async texture=>{
+    async function lightMap(url,install){
+      try{
+        const texture=await new T.TextureLoader().loadAsync(url.href);
         texture.flipY=false;
         await upload(texture,()=>true);
-        neighbours.useSurvey(texture);
-      }).catch(e=>console.warn('近邻星系观测图暂时不可用，使用基础模型',e))
-      .finally(()=>{surveyLoaded=true;redraw()});
+        install(texture);
+      }catch(e){console.warn('星系观测图暂时不可用，使用基础模型',url.pathname,e)}
+    }
+    Promise.all([
+      lightMap(new URL('../../assets/data/neighbour-light.webp',import.meta.url),neighbours.useSurvey),
+      lightMap(new URL('../../assets/data/galaxy-light.webp',import.meta.url),texture=>{
+        material.optical.value=texture;material.hasOptical.value=1;
+      })
+    ]).then(()=>{surveyLoaded=true;redraw()});
     fetch(new URL('../../assets/data/galaxy-field.bin',import.meta.url)).then(async response=>{
       if(!response.ok)throw Error('Galaxy catalogue');
-      outerField=galaxyField(group,await response.arrayBuffer(),milkyUnit,screen,u.clouds);
+      outerField=galaxyField(group,await response.arrayBuffer(),milkyUnit,screen,material);
       compile(outerField.mesh);redraw();
     }).catch(e=>{fieldMissing=true;console.warn('河外星系数据暂时不可用',e);redraw()});
     fetch(new URL('../../assets/data/neighbours.bin',import.meta.url)).then(async response=>{
@@ -384,7 +405,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     const local=arriving?smoothstep(pose.solarArrival,.07,.30):1-smoothstep(exposure.inbound.value,.45,.63);
     ice?.update(pose,origin,local*(1-smoothstep(ly,4.5,15)),density);
     const crowd=smoothstep(ly,31,141);
-    passage?.(camera,origin,local,density);
+    passage?.(camera,origin,local,density,lastClip);
     // Retain the HYG neighbourhood while the surrounding disc resolves.
     // Let it merge before individual sources stack up on a single pixel.
     near?.(ly,local*smoothstep(ly,.28,3)*(1-smoothstep(ly,425,1670))*(1-crowd*(1-.48*Math.sqrt(coverage))));
@@ -405,7 +426,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       Promise.all(previews.map(map=>upload(map,()=>true)))
         .catch(()=>console.warn('冰岩纹理将在靠近时上传'));
     }
-    neighbours.update(camera,origin,ly,f,lastClip);
+    neighbours.update(camera,origin,ly,f,lastClip,pose.neighbourWeight);
     outerField?.update(pose);
     // Resolve the overexposed centre into individual stars before it
     // fills the field. Environment span here remains heliocentric.
@@ -497,16 +518,17 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     if(remote)return hit(remote.pos,true,remote.id);
     // A tight picking cone around the light ray. Faint blended star fields
     // on the distant disk use the plane intersection below instead.
-    if(range<1800||passage?.particles.layer.visible){
+    if(range<1800||passage?.particles.layer.visible||passage?.close.particles.layer.visible){
       const rr=sight.lengthSq(),tol2=((touch?5:2.7)/f)**2;
       let miss2=tol2,found=false;
-      for(const draw of [passage,near,field]){
-        if(draw!==passage&&range>=1800)continue;
+      for(const draw of [passage?.close,passage,near,field]){
+        if((draw===near||draw===field)&&range>=1800)continue;
         const p=draw?.particles;
         if(!p?.layer.visible)continue;
         const {pos,light,geo}=p;
+        const close=draw===passage?.close,opacity=p.layer.material.uniforms.opacity.value;
         for(let i=0;i<geo.instanceCount;i++){
-          if(light[i*4+3]<.35)continue;
+          if(light[i*4+3]<.35||close&&light[i*4+1]*opacity<.15)continue;
           const j=i*3,dx=pos[j]-from.x,dy=pos[j+1]-from.y,dz=pos[j+2]-from.z;
           const t=(dx*sight.x+dy*sight.y+dz*sight.z)/rr;
           if(t<.035*range||t>4.8*range)continue;

@@ -31,6 +31,9 @@ function turbulence(){
     }
     for(let i=0;i<count;i++)raw[4*i+c]=clamp(128+f[i]*130,0,255);
   }
+  // The spare channel stores sparse unresolved associations. Sharing the
+  // mip chain averages their flux as a disc recedes, without point shimmer.
+  for(let i=0;i<count;i++)raw[4*i+3]=255*rnd()**12;
   return raw;
 }
 function points(count,fill){

@@ -15,7 +15,7 @@ const skyFS=`
   uniform sampler2D coreRadiance;
   uniform bool hasCore;
   uniform mat3 skyFromWorld,galacticFromWorld;
-  uniform float exposure,solarAngle,sunWeight,uncovered,pixelAngle;
+  uniform float exposure,solarAngle,sunWeight,uncovered,pixelAngle,flightGlow;
   uniform vec2 solarCenter;
   uniform sampler2D glare;
   varying vec3 ray;
@@ -106,6 +106,24 @@ const skyFS=`
       glint+=vec3(1.,.898,.749)*(.79*exp(-max(0.,q-1.)*2.12)+.27*exp(-q*.42));
       glint+=vec3(.45,.562,.787)*(.038*exp(-d/(.104+width*5.))+.145*exp(-q*.89));
       glint+=vec3(1.,.78,.48)*.118*exp(-abs(radial.y)/max(aa*1.3,width*.225)-d/(size*.52));
+      if(flightGlow>0.){
+        // Camera glare around a small white solar disk viewed in vacuum.
+        // Keep its angular radius independent of the optical scatter.
+        float spread=.065+min(.18,25.*a);
+        vec3 spikes=texture2D(glare,.5+radial/(2.*spread)).rgb;
+        spikes*=spikes;
+        float star=dot(spikes,vec3(.66,.18,.44))*(1.-smoothstep(.63,1.,d/spread));
+        float core=1.68*exp(-1.05*max(0.,q-1.))+.44*exp(-.25*q);
+        float veil=.28*exp(-d/(.21*spread))+.082*exp(-d/(.85*spread));
+        float streak=exp(-abs(radial.y)/max(aa,width*.16)-d/(.72*spread));
+        vec2 blade=abs(mat2(.866,.5,-.5,.866)*radial);
+        float gap=min(blade.x,min(abs(.5*blade.x-.866*blade.y),abs(radial.x)));
+        float beam=exp(-gap/(aa+width*.20+.006*d)-d/(.45*spread));
+        // Keep the warm central scatter and a much fainter cool outer
+        // halo. The source texture supplies the fine radial structure.
+        glint=vec3(1.,.982,.955)*(core+star+.34*beam)+vec3(1.,.91,.785)*veil+
+          vec3(.60,.78,1.)*(.22*streak+.056*exp(-d/.18));
+      }
       glint*=energy*uncovered*(1.-smoothstep(.4,.64,d));
       glint*=1.-.982*disc;
       float pin=exp(-q*q*1.6)*(1.-smoothstep(.0001,pixelAngle*1.5,a));

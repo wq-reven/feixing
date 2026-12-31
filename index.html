@@ -110,10 +110,11 @@
   </div>
   <div id="tripTitle" hidden><strong></strong><small></small></div>
   <nav aria-label="画面设置">
+    <button id="cosmos" data-mode="cosmos" aria-label="宇宙模式" title="宇宙模式 · 回到南极大陆起点"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4"/><ellipse cx="12" cy="12" rx="11.2" ry="3.7" transform="rotate(-34 12 12)"/><circle cx="6" cy="14" r="1.45" fill="currentColor"/></svg><span>宇宙模式</span></button>
     <button id="orbits" aria-label="轨迹" title="显示或隐藏轨迹 (O)" aria-pressed="true"><svg><use href="#orbit"/></svg><span>轨迹</span></button>
     <button id="names" aria-label="标注" title="显示或隐藏标注 (L)" aria-pressed="true"><svg><use href="#tag"/></svg><span>标注</span></button>
     <button id="tripMeasure" class="icon" hidden aria-label="标尺与距离" title="显示或隐藏标尺与距离" aria-pressed="false"><svg><use href="#ruler"/></svg></button>
-    <button id="scale" aria-label="切换比例" title="切换比例" aria-expanded="false" aria-controls="scaleMenu"><svg><use href="#ruler"/></svg><span>展示比例</span><svg class="caret"><use href="#down"/></svg></button>
+    <button id="scale" aria-label="切换比例" title="切换比例" aria-expanded="false" aria-controls="scaleMenu"><svg><use href="#ruler"/></svg><span>直径等比</span><svg class="caret"><use href="#down"/></svg></button>
     <button id="quality" aria-label="画质设置" title="画质设置" aria-expanded="false" aria-controls="qualityMenu"><svg><use href="#tuning"/></svg><span>画质</span></button>
     <i class="separator"></i>
     <button id="info" class="icon" aria-label="使用说明与数据来源" title="使用说明与数据来源"><svg><use href="#help"/></svg></button>
@@ -287,13 +288,20 @@
   <p><a href="?explore=sun">从太阳出发</a> · <a href="?explore=galaxy">从地球出发</a> · <a href="?explore=stars">穿过附近恒星</a> · <a href="?view=oort">奥尔特云</a> · <a href="?view=nearby">近邻恒星</a> · <a href="?view=orion">猎户座旋臂</a> · <a href="?view=galaxy">完整银河系</a> · <a href="?view=local">银河系近邻</a> · <a href="?view=group">本星系群</a> · <a href="?view=virgo">室女座星系团</a></p>
   <p>经过<a href="?view=laniakea">拉尼亚凯亚超星系团</a>和<a href="?view=web">近邻宇宙网</a>后，<a href="?explore=universe">继续拉远 30 秒</a>到达<a href="?view=universe">可观测宇宙</a>。今天的直径约 930 亿光年，圆形轮廓表示我们的观测范围。巡天范围外的丝状结构为模拟，内层球面按天球方向投影 <a href="?view=cmb">WMAP 微波背景全天图</a>。拖动球面可以换角度，点开全天图可查看温差。</p>
   <p><a href="?explore=group">从银河系近邻出发</a>，或<a href="?explore=virgo">从本星系群飞往室女座星系团</a>。在星系旁的名称上滚动可拉近观察。也可直接转动查看<a href="?view=m31">仙女座星系</a>、<a href="?view=m33">三角座星系</a>、<a href="?view=lmc">大麦哲伦星云</a>和<a href="?view=smc">小麦哲伦星云</a>。</p>
-  <p>飞行和暂停时都能看到附近恒星的名称。按 L 或点「标注」可隐藏或显示星名。标尺默认收起，点右上角的直尺图标可查看距离、标尺和十倍缩放按钮。恒星旁的光年数从太阳量起，光晕和运动拖影是镜头效果。</p>
+  <p>点击右上角的「宇宙模式」，镜头会停在<a href="?view=cosmos">南极大陆</a>。按 Z 或点播放，镜头从冰原拉远，转向阳光，近距离掠过月球和沿途行星。路线按出发时的星位选择。点第一个刻度回到冰原。南极极夜时冰面较暗。</p>
+  <p>穿行时只保留顶部文案。移动鼠标或轻触画面可唤回控件和标注，暂停时保持显示。按 L 或点「标注」可切换星名，按 F 可切换全屏。标尺默认收起，点右上角的直尺图标可查看距离、标尺和十倍缩放按钮。恒星旁的光年数从太阳量起，光晕和运动拖影是镜头效果。</p>
+  <p>从行星特写开始穿行，镜头沿起点一侧后退。月球和行星的位置随日期变化，进入画面时可能短暂缓速。小于一个像素的行星以反光点显示，光晕大小不表示直径。</p>
   <p>在<a href="?view=nearby">附近恒星</a>中对准比邻星光点或星名向前滚动，或以它为中心张开双指，三颗恒星会逐渐分开。反向缩放可沿原路退回星图，继续拉远可看全银河系。也可以直接点星名<a href="?explore=proxima">飞入三体模拟</a>。</p>
   <p>三体全景中的金色光点是太阳。对准它放大或点「太阳」可飞回太阳系，按 G 可转向太阳。这段虚构模拟与太阳系共用日期、时间流速和暂停状态。想看到明显的轨道运动，可将流速调至「3 天 / 秒」。</p>
   <p>从太阳或地球出发时，行星半径和轨道使用统一的物理单位。从原有全景拉远时，压缩的轨道会在柯伊伯带附近还原。左下角的「拉远 10 倍」可将焦点平面上的视野宽度扩大十倍，抵达边界时停下。太阳直径约 139 万公里，银河系银盘直径约 10 万光年，相差约 6,800 亿倍。</p>
   <p>太阳在猎户座旋臂附近，距银心约 2.66 万光年。金色光点仅用于定位，进入银河系近邻时淡出。星点、亮度和尘带经过可视化处理。<a href="https://science.nasa.gov/solar-system/oort-cloud/facts/" target="_blank" rel="noopener">奥尔特云</a>的范围与形状尚无直接观测确认。</p>
   <p>星系中心按银经、银纬和日心距离定位，星系外形由程序模拟。日心距离取自<a href="https://arxiv.org/abs/1903.08096" target="_blank" rel="noopener">大麦哲伦星云</a>、<a href="https://arxiv.org/abs/2010.08754" target="_blank" rel="noopener">小麦哲伦星云</a>、<a href="https://arxiv.org/abs/2107.08029" target="_blank" rel="noopener">仙女座星系</a>和<a href="https://arxiv.org/abs/2304.00037" target="_blank" rel="noopener">三角座星系</a>的测距研究。本星系群只展示部分成员。在本星系群打开标尺和轨迹，太阳到仙女座星系中心的虚线每格代表 10 万光年。</p>
   <p>四座主要近邻星系的气体和尘带分布参考 ESA/NASA/JPL-Caltech、CSIRO、NANTEN2、GBT、WSRT、VLA、IRAM 与 C. Clark (STScI) 的红外及射电合成图。恒星形成区参考 NASA/Swift、S. Immler、E. Grand 与 M. Siegel 的紫外拼图。三维厚度、星点、颜色与明暗为模拟。</p>
+  <p>哈勃观测图经反投影和亮度处理，用于模拟仙女座的局部尘带和下列三座星系的旋臂。观测范围之外沿用模型。原图与改编数据采用 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>。<br>
+    <a href="https://esahubble.org/images/heic2501a/" target="_blank" rel="noopener">仙女座 M31</a> · NASA, ESA, B. Williams (University of Washington)<br>
+    <a href="https://esahubble.org/images/heic0602a/" target="_blank" rel="noopener">风车 M101</a> · European Space Agency &amp; NASA<br>
+    <a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noopener">涡状 M51</a> · NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)<br>
+    <a href="https://esahubble.org/images/heic0710a/" target="_blank" rel="noopener">M81</a> · NASA, ESA and the Hubble Heritage Team (STScI/AURA). Acknowledgment: A. Zezas and J. Huchra (Harvard-Smithsonian Center for Astrophysics)</p>
   <p>河外星系位置取自 <a href="https://github.com/apace7/local_volume_database" target="_blank" rel="noopener">A. Pace 的 LVDB</a> 和 <a href="https://arxiv.org/abs/2309.05701" target="_blank" rel="noopener">Ohlson 等的 50MGC</a>。远景放大了小星系的视直径。沿视线的部分深度和 2,560 个暗弱伴星系为模拟，标示距离按星表估算。室女座星系团的主集中区距太阳约 5,380 万光年。</p>
   <p>银河外观是基于观测的三维重建。银盘分布纹理改编自 <a href="https://www.esa.int/media/the-best-milky-way-map-by-gaia" target="_blank" rel="noopener">ESA/Gaia/DPAC, Stefan Payne-Wardenaar</a> 的示意图，缩放、压缩并用于体积渲染，改编图沿用 <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener">CC BY-SA 3.0 IGO</a>。邻近恒星取自 <a href="https://github.com/astronexus/HYG-Database" target="_blank" rel="noopener">David Nash / HYG v4.1</a>，提取 85 秒差距以内的位置、绝对星等及色指数并转换坐标，数据沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>。更远的星群、尘埃和河外光点由程序模拟。</p>
   <p>点右下角的天体名称，切到“探索模式”。按 T 播放八段自动运镜，空格暂停或继续，左右方向键切镜头。按 I 可在普通视角隐藏界面并继续拖动、缩放。移动鼠标或轻触画面可唤出控件。</p>
@@ -335,7 +343,7 @@
   <p>点左下角“放大内行星”可查看水星到火星的轨道。比例尺表示画面平面上的轨道距离，倾斜的轨道投影后会缩短。按 3 再按 M 可查看按实际间距绘制的地月系统。行星特写和自由视角共用透视镜头，自由飞行会自动还原完整距离。</p>
   <p>首页与重新开始默认同步电脑当前时间，按实时 1× 运行。左下角的“此刻”表示正在同步，“推演”表示从模拟时刻继续运行。点日期可切换北京时间和 UTC。填写日期和时分秒，点“前往”暂停在选定时刻，点“此刻”回到当前时间。</p>
   <p>加速和减速都会接着当前进度运行。加速后选“实时 1 秒 / 秒”会从推演到的时刻按 1× 继续。加速档有每秒 1、5、10、30 分钟，1、6、12 小时，或 1、3、30、90、365 天。</p>
-  <p>可直接查看<a href="?view=planets">此刻的行星位置</a>和<a href="?view=pair">地月同框</a>。地球特写的镜头在地球外部，展示比例会拉近月球。请按日月距角判断从地心看月亮和太阳相隔多远。</p>
+  <p>默认使用直径等比。展示比例和直径等比都会拉近月球，后者的地月间距稍大。可直接查看<a href="?view=planets">此刻的行星位置</a>和<a href="?view=pair">地月同框</a>。从地球特写穿行时，若压缩视图里看得到月球，镜头会从地月之间回望地球，后退经过真实月球轨道时再看到月球。</p>
   <p>试试<a href="?at=20270101&amp;view=pair">2027 年元旦零点的地月同框</a>或<a href="?at=20270101&amp;view=moon">当时的月相</a>。箭头表示从地球看向太阳的投影方向。月相、照亮比例和日月距角按地心位置计算，月相比例不含月食遮挡。</p>
   <p>UTC 1850 至 2149 年使用本地 <a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/aa_summaries.txt" target="_blank" rel="noopener">JPL DE440s 星历</a>，按共同的模拟时刻计算几何位置。地球和月球分别取各自中心，火星至海王星以及冥王星采用各系统质心。日期超出范围或星历不可用时，时间菜单会提示“近似轨道”。</p>
   <p>展示比例会拉近轨道。要对照行星的实际间距，请在近真实比例下把全景日心距离调至 1:1。除了地球的月球外，其他卫星轨道和行星表面经度仍是示意。模型未考虑地面观测点、光行时和大气折射。</p>

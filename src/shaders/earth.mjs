@@ -86,9 +86,9 @@ void main(){
 `;
 
 export const earthLight=`
-uniform sampler2D clouds,night,earthRelief,earthGrain;
+uniform sampler2D clouds,night,earthRelief,earthGrain,polarIce;
 uniform bool showClouds;
-uniform float cloudOpacity,backscatter;
+uniform float cloudOpacity,backscatter,iceWeight;
 ${aurora}
 // IR brightness is neither opacity nor measured cloud height. Suppress
 // the cold polar ground and unobserved margins of the EUMETSAT composite.
@@ -116,6 +116,24 @@ vec3 earthShade(vec2 uv,vec3 day,vec3 N,vec3 V,vec3 T,vec3 B){
   // In a very tight crop let the native 80K or satellite image supply
   // its own local contrast. At high rotation rates avoid crawling detail.
   float material=viewDetail*(1.-smoothstep(1950.,6200.,screenRadius))*(1.-smoothstep(.008,.065,spinStep));
+  // A longitude texel collapses to zero width at the pole. Reconstruct
+  // Cartesian coordinates in the rotating Earth frame, so snow and
+  // mountain detail have the same footprint along both ground axes.
+  float cap=0.,ice=0.;
+  if(iceWeight>0.&&N.y<-.87){
+    vec2 equator=vec2(-p.x,p.z)/length(vec3(p.x,p.y/polar,p.z));
+    float s=sin(spin*6.2831853),c=cos(spin*6.2831853);
+    vec2 xy=mat2(c,-s,s,c)*equator;
+    vec2 stIce=.5+xy/.92;
+    cap=iceWeight*(1.-smoothstep(.387,.454,length(xy)))*smoothstep(145.,410.,screenRadius);
+    float raw=texture2D(polarIce,stIce,-.20).r;
+    float broad=texture2D(polarIce,stIce,2.15).r;
+    float contrast=clamp(raw-broad,-.093,.084);
+    ice=smoothstep(.042,.20,raw);
+    float snow=clamp(.915+1.31*(raw-.94)+contrast*.72,.15,1.04);
+    vec3 iceColor=mix(vec3(.72,.78,.87),vec3(.98,1.,1.03),smoothstep(.38,1.,snow))*snow;
+    day=mix(day,mix(vec3(.099,.204,.383),iceColor,ice),cap);
+  }
   vec3 geography=vec3(128./255.,128./255.,0.);
   vec2 grain=vec2(0.),fine=vec2(0.);
   if(material>0.){
@@ -153,6 +171,7 @@ vec3 earthShade(vec2 uv,vec3 day,vec3 N,vec3 V,vec3 T,vec3 B){
   }
 
   float water=smoothstep(.043,.156,day.b-day.r)*(1.-smoothstep(.38,.68,day.g));
+  water=mix(water,1.-ice,cap);
   // Blue Marble supplies the coastline. GEBCO only controls the colour
   // of water, so offshore relief never rises out of the ocean.
   float tropics=1.-smoothstep(.30,.84,abs(N.y));
@@ -167,7 +186,9 @@ vec3 earthShade(vec2 uv,vec3 day,vec3 N,vec3 V,vec3 T,vec3 B){
   vec3 slopeNormal=normalize(N+T*slopeEN.x+B*slopeEN.y);
   float sunDelta=dot(slopeNormal,sunward)-sun;
   float hillLight=1.+material*clamp(sunDelta*.84/(.32+max(0.,sun)),-.44,.34);
+  hillLight=mix(hillLight,1.+.22*clamp(sunDelta,-.25,.25),cap);
   vec3 land=day*vec3(1.055,1.096,1.014)*hillLight;
+  land*=mix(vec3(1.),vec3(.965,.973,1.072),cap*ice);
   vec3 ground=mix(land,ocean,water);
   float sunHigh=smoothstep(-.03,.23,sun);
   vec3 sunset=mix(vec3(1.35,.72,.433),vec3(1.),sunHigh);
@@ -191,7 +212,7 @@ vec3 earthShade(vec2 uv,vec3 day,vec3 N,vec3 V,vec3 T,vec3 B){
   surface*=1.-.59*shadow;
   float cloudLight=sqrt(max(0.,(sun+.102)/1.102))*smoothstep(-.125,.095,sun);
   vec3 puffs=mix(vec3(.65,.736,.842),vec3(1.04,1.06,1.09),.29+.71*height);
-  puffs*=cloudLight*(.93+relief+.22*(cloud-shadow));
+  puffs*=cloudLight*(.93+relief+.22*(cloud-shadow)+passLight*(.38*relief+.06*height));
   puffs*=mix(vec3(1.53,.73,.39),vec3(1.),smoothstep(-.049,.16,sun));
   float eclipse=.105+.895*directSun(p);
   vec3 rgb=mix(surface,puffs,cloud)*eclipse;
@@ -200,7 +221,9 @@ vec3 earthShade(vec2 uv,vec3 day,vec3 N,vec3 V,vec3 T,vec3 B){
   // tint. The intensity pages contain measured light, not synthetic dots.
   vec3 dark=mix(vec3(.015,.025,.044),vec3(.003,.010,.023),water);
   dark+=day*vec3(.042,.062,.093)*(1.-.76*water);
+  dark+=day*vec3(.042,.062,.088)*ice*cap;
   dark+=vec3(.061,.087,.126)*cloud*(.72+.36*height+relief);
+  dark+=passLight*vec3(.012,.020,.031)*cloud*height;
   rgb+=dark*(1.-dayMix);
   rgb+=day*vec3(.67,.84,1.)*max(0.,dot(N,moonLight))*(1.-dayMix);
   if(sun<0.){

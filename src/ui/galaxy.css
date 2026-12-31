@@ -6,6 +6,13 @@ body.cosmic #loading{background:#04070efc}
 #tripTitle{position:absolute;left:50%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
 #tripTitle strong{font-size:21px;letter-spacing:.17em;font-weight:500}
 #tripTitle small{font-size:12px;letter-spacing:.06em;color:#c4d2e5}
+body.cosmic :is(header>.brand,header>nav,footer,#galaxyPins,#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
+  transition:opacity .18s ease,visibility .18s;
+}
+body.cosmic.tripQuiet :is(header>.brand,header>nav,footer,#galaxyPins,#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
+  opacity:0!important;visibility:hidden;pointer-events:none;transition-duration:.42s;
+}
+body.cosmic.tripQuiet,body.cosmic.tripQuiet #sky{cursor:none!important}
 /* The transport and the clock share one stable left edge. Keep the live
    time controls separate: their pause button stops celestial motion. */
 footer{justify-content:flex-start;gap:clamp(10px,1.35vw,25px)}

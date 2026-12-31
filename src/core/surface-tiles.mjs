@@ -91,6 +91,9 @@ function visiblePages(body,camera,w,h,dpr,capacity,hits){
     const density=tau*dpr*(ortho?r:f/Math.max(.001,range))*Math.min(1,mu*1.6,Math.cos(lat)*1.6);
     const priority=mu/(1+((x-w*.5)/w)**2+((y-h*.5)/h)**2);
     const daylight=point.dot(body.u.sunward.value);
+    // The denser polar projection fully covers this part of the opening.
+    // Avoid decoding equirectangular rows hidden beneath it.
+    if(body.u.iceWeight?.value===1&&r>410&&point.y<-.925)continue;
     if(hits&&(lunar||Math.abs(lat)<1.48442)&&daylight>-.05){
       // Use the same rays and rotation as the local equirectangular map.
       // Web Mercator has more pixels per kilometre away from the equator.
@@ -112,12 +115,12 @@ function visiblePages(body,camera,w,h,dpr,capacity,hits){
   return [...scores.values()].sort((a,b)=>b.score-a.score||a.cols-b.cols).slice(0,capacity);
 }
 
-// One bounded texture array is shared between Earth and Mars. Every slot
+// One bounded texture array is shared by Earth, Mars and the Moon. Every slot
 // has a two-pixel guard band. Only a newly decoded layer is sent to WebGL.
 export function surfaceTiles(decode,uploadTurn,redraw){
   let active=null,expiry=null;
   const online=onlineSurfaces(redraw,storeImage);
-  function release(){
+  function release(keepLayers=false){
     clearTimeout(expiry);expiry=null;
     online.stop();
     if(!active)return;
@@ -129,12 +132,14 @@ export function surfaceTiles(decode,uploadTurn,redraw){
       active.onlineIndex.dispose();
       body.u.onlineEnabled.value=false;body.u.onlineTable.value=null;
     }
-    table.dispose();layers.dispose();
+    table.dispose();
+    if(!keepLayers)layers.dispose();
     active=null;
+    return layers;
   }
-  function create(body,capacity){
+  function create(body,capacity,previous){
     const table=new T.DataTexture(new Uint8Array(stride*tableHeight*4),stride,tableHeight);
-    const layers=new T.DataArrayTexture(new Uint8Array(bytes*capacity),side,side,capacity);
+    const layers=previous??new T.DataArrayTexture(new Uint8Array(bytes*capacity),side,side,capacity);
     layers.magFilter=layers.minFilter=T.LinearFilter;
     body.u.surfaceTable.value=table;
     body.u.surfaceLayers.value=layers;
@@ -242,10 +247,10 @@ export function surfaceTiles(decode,uploadTurn,redraw){
       else if(tile.night&&!item.litAt&&!item.unlit)void fetchLights(s,tile,item);
     }
   }
-  function update(objects,profile,camera,screen,dpr,transition,moving,focus,moon){
+  function update(objects,profile,camera,screen,dpr,transition,moving,focus,moon,lunarPass=false){
     const capacity=tileCount(profile);
     let body=null;
-    const lunar=focus===MOON;
+    const lunar=focus===MOON||lunarPass;
     online.select(lunar);
     if(lunar&&capacity&&!transition&&moon.group.visible&&moon.px*dpr>160)body=moon;
     if(!lunar&&capacity&&!transition)for(const i of [3,4]){
@@ -268,11 +273,17 @@ export function surfaceTiles(decode,uploadTurn,redraw){
       }
       return;
     }
-    if(active&&active.body!==body)release();
+    // A fresh page table cannot address any previous surface. Reuse the
+    // GPU allocation, and let pending decodes expire against the old state.
+    if(active&&active.body!==body){
+      const reuse=active.capacity===capacity;
+      const previous=release(reuse);
+      active=create(body,capacity,reuse?previous:null);
+    }
     if(expiry){clearTimeout(expiry);expiry=null}
     const s=active??=create(body,capacity);
     const now=performance.now();
-    const inspect=(body===objects[3]||lunar)&&online.enabled&&body.px*dpr>(lunar?750:4000);
+    const inspect=(body===objects[3]||focus===MOON)&&online.enabled&&body.px*dpr>(lunar?750:4000);
     if(now-s.lastScan>(moving?130:65)||s.moving!==moving||s.w!==screen.x||s.h!==screen.y||s.inspect!==inspect){
       s.lastScan=now;s.moving=moving;
       s.w=screen.x;s.h=screen.y;

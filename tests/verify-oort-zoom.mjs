@@ -16,7 +16,10 @@ try{
         if(window.measure){
           const program=this.getParameter(this.CURRENT_PROGRAM);
           const loc=name=>this.getUniformLocation(program,name);
-          if(loc('pixelAngle')&&loc('extent'))window.measure.field=this.getUniform(program,loc('extent'))[0];
+          if(loc('pixelAngle')&&loc('extent')&&loc('galaxy')){
+            window.measure.field=this.getUniform(program,loc('extent'))[0];
+            window.measure.axis=Array.from(this.getUniform(program,loc('viewMatrix'))).slice(0,12);
+          }
           if(loc('fieldLy')&&loc('selected'))window.measure.ice=this.getUniform(program,loc('selected'));
         }
         return draw.apply(this,args);
@@ -42,15 +45,20 @@ try{
     window.measure=null;
     return result;
   });
+  const kuiper=await sample();
   await p.locator('#tripPace').click();await p.locator('#tripPace').click();
   await play.click();
   await p.waitForFunction(()=>{
     const rail=document.querySelector('#tripStops');
     return parseFloat(rail.style.getPropertyValue('--step'))*(rail.childElementCount-1)/100>=2.91;
   });
+  await p.mouse.move(40,180);
   await play.click();
   await p.waitForTimeout(270);
   const stop=await level(),pin=await sun();
+  const oort=await sample();
+  assert.ok(Math.abs(oort.field/kuiper.field-1)<1e-5,'Sky field changed between Kuiper and Oort');
+  assert.ok(oort.axis.some((v,i)=>Math.abs(v-kuiper.axis[i])>.01),'Sky orientation stayed frozen');
   await p.waitForTimeout(250);
   assert.equal(await level(),stop,'Camera still playing');
   assert.equal(await p.getAttribute('#tripControls','data-stage'),'oort');
@@ -76,7 +84,7 @@ try{
   assert.ok(Math.abs(reverse-stop)<.001);
   assert.ok(onSun<stop-.015&&onSky<stop-.015,'Wheel failed after returning to the canvas');
   assert.ok(Math.hypot(afterSun.x-pin.x,afterSun.y-pin.y)<1);
-  console.log('Background angular half-width',before,zoomed,closer,restored);
+  console.log('Background angular half-width',before.field,zoomed.field,closer.field,restored.field);
   assert.ok(zoomed.field<before.field*.75&&closer.field<zoomed.field*.75,'Distant sky did not magnify');
   assert.ok(Math.abs(restored.field/before.field-1)<.0002,'Background lens drift');
   // Pause again and go directly to a distant fleck with no prior solar pick.

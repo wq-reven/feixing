@@ -63,7 +63,7 @@ export function unpackGalaxies(buffer){
   return {pos,axis,profile,names,rows};
 }
 
-export function galaxyField(group,buffer,unitLy,screen,clouds){
+export function galaxyField(group,buffer,unitLy,screen,material){
   const {pos,axis,profile,names,rows}=unpackGalaxies(buffer);
   const geo=new T.InstancedBufferGeometry();
   geo.setIndex([0,1,2,0,2,3]);
@@ -71,7 +71,12 @@ export function galaxyField(group,buffer,unitLy,screen,clouds){
   for(const [key,values,size] of [['centre',pos,3],['axis',axis,3],['profile',profile,4]]){
     geo.setAttribute(key,new T.InstancedBufferAttribute(values,size));
   }
-  const uniforms={unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,clouds,
+  // Tile 0 belongs to the separate M31 volume. Keep the mapping keyed
+  // by catalogue ID even if the labelled subset is reordered.
+  const tiles=new Uint8Array(pos.length/3);
+  for(const {id,index} of names)tiles[index]=({NGC5457:1,NGC5194:2,NGC3031:3})[id]||0;
+  geo.setAttribute('tile',new T.InstancedBufferAttribute(tiles,1));
+  const uniforms={...material,unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,
     namedCount:{value:names.length},virgoCentre:{value:virgoCentre},fieldWeight:{value:1}};
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader:fieldVS,fragmentShader:fieldFS,
     transparent:true,depthTest:false,depthWrite:false,blending:T.CustomBlending,

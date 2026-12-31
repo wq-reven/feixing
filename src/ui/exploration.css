@@ -5,6 +5,27 @@
 .modeTabs button[aria-expanded=true]{background:#ffffff0c;color:var(--amber);box-shadow:inset 0 0 0 1px #ffcf811a}
 #exploreList{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #exploreList button{height:46px;font-size:13px}
+header #cosmos{color:var(--amber)}
+@media(max-width:1510px){
+  header nav :is(#orbits,#names) span{display:none}
+}
+@media(min-width:991px) and (max-width:1280px){
+  header nav :is(#quality,#scale) span,header nav #scale .caret{display:none}
+}
+@media(min-width:781px) and (max-width:990px){
+  header #cosmos span{display:inline}
+}
+@media(min-width:781px) and (max-width:1099px) and (min-height:501px){
+  header .frames{left:min(50%,100% - 486px)}
+  body.cosmic header #cosmos span{display:none}
+}
+@media(min-width:479px) and (max-width:520px){
+  header .frames svg{display:none}
+}
+@media(max-width:440px){
+  header .frames button{padding:0 6px}
+  header nav button:not(.icon),header nav button.icon{width:7.5vw}
+}
 #exploreList svg{width:19px;height:19px;color:#edcd9f}
 #exploreList kbd{margin-left:auto;font:12px "Segoe UI",sans-serif;color:var(--muted)}
 #outerInfo{position:fixed;top:calc(var(--top) + 63px);left:var(--gutter);display:grid;gap:5px;text-shadow:0 2px 6px #000;pointer-events:none}

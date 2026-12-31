@@ -36,6 +36,7 @@ for(const [w,h] of [[1536,864],[390,844]]){
     const pose=view.frame(w,h,zero,zero);
     assert.ok(validCosmic(view.snapshot()));
     assert.equal(pose.galaxyTarget,galaxy.id);
+    assert.equal(pose.neighbourWeight,1,'A selected companion must remain visible on approach');
     assert.equal(pose.sunMarkerWeight,0);
     const aim=galaxy.pos.clone().applyQuaternion(galacticFrame).multiplyScalar(unit);
     const src=aim.clone().project(pose.camera);
@@ -45,6 +46,7 @@ for(const [w,h] of [[1536,864],[390,844]]){
       view.wheel(factor,false,.5,.48,{point:aim,centre:true,galaxy:galaxy.id});
       for(let k=0;k<160&&view.moving;k++)view.advance(1/60);
       const current=view.frame(w,h,zero,zero);
+      assert.equal(current.neighbourWeight,1);
       assert.ok(current.camera.quaternion.angleTo(before)<1e-5);
       assert.ok(Math.abs(aim.clone().project(current.camera).x)<1e-5);
     }

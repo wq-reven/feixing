@@ -34,12 +34,12 @@ const frame=()=>{
 trip.seek(3,true);
 frame();
 assert.equal(group.children.filter(a=>a.visible).length,1,'Only the distant cloud is needed here');
-// The outbound track towards Centauri passes sample 4048. Project the
-// rock itself rather than reusing a pixel from the old Sirius approach.
-trip.seek(2.567,true);
+// This sample passes close to the Sun on the eased approach to Centauri.
+// Project the rock itself so the picking and occultation tests share a ray.
+trip.seek(2.64,true);
 const initial=frame();
 const q=initial.camera.quaternion.clone();
-const rock=4048;
+const rock=33302;
 const ndc=new Vector3().fromArray(ice.pos,rock*3).multiplyScalar(AU*LY).project(initial.camera);
 const x=Math.round(width*(1+ndc.x)*.5),y=Math.round(height*(1-ndc.y)*.5);
 const hit=cloud.pick(x,y);

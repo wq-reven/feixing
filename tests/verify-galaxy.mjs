@@ -48,6 +48,8 @@ for(let i=0;i<=lastStop*100;i++){
   if(last)assert.ok(frame.camera.quaternion.angleTo(last)<.035,'camera cut');
   last=frame.camera.quaternion.clone();prev=frame.span;
   if(i>=480)assert.equal(frame.skyWeight,0,'old sky must be gone');
+  if(i<=640)assert.equal(frame.neighbourWeight,0,'Companions appeared before the Milky Way reveal');
+  if(i>=690)assert.equal(frame.neighbourWeight,1,'Companions missing from the local map');
 }
 assert.ok(Math.abs(at(2).span-134)<1e-6);
 assert.ok(Math.abs(at(4).span/LY-26)<1e-6);
@@ -166,7 +168,7 @@ try{
   const errors=[],requests=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))});
-  p.on('request',r=>{if(/galactic-disc|neighbours/.test(r.url()))requests.push(r.url())});
+  p.on('request',r=>{if(/galactic-disc|neighbours|galaxy-light.*\.webp/.test(r.url()))requests.push(r.url())});
   const key=k=>p.keyboard.press(k);
   const click=selector=>p.locator(selector)[mobile?'tap':'click']({timeout:7500});
   const wait=t=>p.waitForTimeout(t);
@@ -195,7 +197,7 @@ try{
     const gl=document.querySelector('canvas').getContext('webgl2');
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,raw=new Uint8Array(w*h*4);
     gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,raw);
-    let flux=0,hot=0,cloud=0,sky=0,stars=0,brightStars=0;
+    let flux=0,hot=0,cloud=0,sky=0,stars=0,brightStars=0,outerStars=0;
     for(let i=0;i<raw.length;i+=4){
       const sum=raw[i]+raw[i+1]+raw[i+2];
       flux+=sum;
@@ -206,7 +208,10 @@ try{
         const blue=raw[i+2];
         if(blue>raw[i-2]&&blue>=raw[i+6]&&blue>raw[i+2-4*w]&&blue>=raw[i+2+4*w]){
           const prominence=4*blue-raw[i-10]-raw[i+14]-raw[i+2-12*w]-raw[i+2+12*w];
-          if(prominence>150)stars++;
+          if(prominence>150){
+            stars++;
+            if(Math.abs((i/4%w)/w-.5)>.21)outerStars++;
+          }
           if(prominence>360)brightStars++;
         }
       }
@@ -217,7 +222,7 @@ try{
       const x=Math.round(s.x*w/innerWidth),y=Math.round(h-s.y*h/innerHeight);
       for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)peak=Math.max(peak,raw[4*((y+j)*w+x+i)]);
     }
-    return {flux,peak,stars,brightStars,hot:hot/(w*h),cloud:cloud/(w*h),sky:sky/(w*h),error:gl.getError()};
+    return {flux,peak,stars,brightStars,outerStars,hot:hot/(w*h),cloud:cloud/(w*h),sky:sky/(w*h),error:gl.getError()};
   });
   await openViewer(p,{timeout:65000});
   await p.waitForSelector('#loading.done',{state:'attached',timeout:40000});
@@ -238,7 +243,8 @@ try{
     assert.equal(await p.innerText('#clockMode'),'此刻');
     assert.equal(await level(),paused);
   }
-  assert.equal(requests.length,2);
+  assert.equal(requests.length,3);
+  assert.equal(requests.filter(url=>/galaxy-light.*\.webp/.test(url)).length,1,'Share one optical map across the local and Virgo views');
   if(mobile)await pinch(112,40);
   else{await p.mouse.move(width*.5,height*.42);await p.mouse.wheel(0,360)}
   await wait(700);
@@ -252,7 +258,7 @@ try{
     assert.ok(await p.isHidden('.tripScale')&&await p.isHidden('#tripTitle small'));
     assert.doesNotMatch(await p.innerText('#galaxyPins'),/光年|直径/);
     if(n>=3)assert.equal(await p.isVisible('[data-pin=sun] .caption'),n<=4);
-    if(n===4)assert.match(await p.innerText('#galaxyPins'),/三体系统/);
+    if(n===4)assert.equal(await p.innerText('[data-pin=star0] .caption span'),'三体');
     if(n===5)assert.match(await p.innerText('#galaxyPins'),/猎户座旋臂/);
     if(n===4||n===5){
       const field=await sample();
@@ -271,7 +277,7 @@ try{
   await p.waitForSelector('.tripScale');
   assert.match(await p.innerText('#galaxyPins'),/2.66 万光年/);
   assert.match(await p.innerText('#galaxyPins'),/银心/);
-  assert.match(await p.innerText('#galaxyPins'),/仙女座星系/);
+  assert.doesNotMatch(await p.innerText('#galaxyPins'),/仙女座星系|三角座星系|麦哲伦星云/);
   const face=await sample();
   assert.equal(face.error,0);
   assert.ok(face.peak>220&&face.hot<.06&&face.cloud>.05&&face.sky>.32,JSON.stringify(face));
@@ -332,7 +338,24 @@ try{
   await click('[data-stop=virgo]');await settle(9);
   assert.equal(await p.getAttribute('#tripControls','data-stage'),'virgo');
   assert.ok(await p.isHidden('[data-pin=sun] .caption'));
+  const cluster=await sample();
+  assert.ok(cluster.error===0&&cluster.stars>100&&cluster.sky>.3,'Missing compact galaxy cores or dark sky at Virgo');
   await shot('virgo');
+  if(!mobile){
+    // Four seconds into the pullback Virgo is already small. The two
+    // outer strips should still contain a resolved background population.
+    await click('#tripPlay');
+    await p.waitForFunction(end=>parseFloat(document.querySelector('#tripStops').style.getPropertyValue('--step'))*end/100>=9.17,lastStop);
+    assert.ok(await p.isHidden('#tripPlay')&&await p.isVisible('#tripTitle strong'));
+    await p.mouse.move(28,220);
+    await p.waitForSelector('#tripPlay');
+    await click('#tripPlay');await wait(350);
+    assert.ok(await level()<9.27,'Missed the Virgo pullback');
+    const deepField=await sample();
+    console.log('室女座星系团外围',deepField.outerStars);
+    assert.ok(deepField.error===0&&deepField.outerStars>300&&deepField.sky>.5,'Lost the deep field outside Virgo');
+    await shot('virgo-background');
+  }
   for(const [stop,n] of [['laniakea',10],['web',11]]){
     await click('[data-stop='+stop+']');await settle(n);
     assert.equal(await p.getAttribute('#tripControls','data-stage'),stop);
@@ -407,16 +430,19 @@ try{
   await p.goto(new URL('?explore=stars',p.url()).href,{timeout:65000});
   await p.waitForSelector('#loading.done',{state:'attached'});
   await p.waitForFunction(()=>{
-    const pins=document.querySelector('#galaxyPins').innerText;
-    if(!pins.includes('三体系统')||pins.includes('天狼星'))return false;
+    const pins=[...document.querySelectorAll('#galaxyPins [data-pin]:not([hidden])')].map(el=>el.textContent).join(' ');
+    if(!pins.includes('三体')||pins.includes('天狼星'))return false;
     document.querySelector('#tripPlay').click();
     return true;
   });
+  await p.waitForSelector('[data-pin=star0] button');
   assert.doesNotMatch(await p.innerText('#galaxyPins'),/南门二|比邻星/);
   assert.equal(await p.locator('[data-pin=star0] button:visible').count(),1);
   assert.equal(await p.locator('[data-pin=star1],[data-pin=star2]').count(),0);
   await shot('centauri');
   await click('#tripPlay');
+  await p.waitForFunction(()=>document.querySelector('[data-pin=star8]:not([hidden])'));
+  await p.mouse.move(24,180);
   const pass=await p.waitForFunction(()=>{
     const pin=document.querySelector('[data-pin=star8]:not([hidden])');
     if(!pin||+pin.style.opacity<.7)return false;

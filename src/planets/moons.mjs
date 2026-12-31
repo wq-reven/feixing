@@ -59,7 +59,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
       textures.link({cells:u.cells});
     }
     if(data.parent===6)u.parentRings={value:textures.saturn_ring_alpha};
-    if(lunar)Object.assign(u,uniforms({craters:null,surfaceEnabled:false,surfaceTable:null,surfaceLayers:null,
+    if(lunar)Object.assign(u,uniforms({craters:null,passLight:0,surfaceEnabled:false,surfaceTable:null,surfaceLayers:null,
       onlineEnabled:false,onlineTable:null}));
     const mesh=new T.Mesh(shape(data.en),new T.ShaderMaterial({uniforms:u,vertexShader:lunarVS,fragmentShader:lunarFS,
       defines:lunar?{LUNAR_GLOBE:1}:data.parent===6?{SATURN_MOON:1}:{}}));
@@ -85,7 +85,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
     return {...data,id:MOON+index,equator:data.km,group:mesh,pos:mesh.position,screen:new T.Vector3(),u,track,label,leader,textureKey,
       update(camera,elapsedDays,seconds,photosphere,rate,dpr){
         if(lunar||!['Phobos','Deimos','Proteus'].includes(data.en))
-          mesh.geometry=this.px>680?(detailSphere??=new T.SphereGeometry(1,320,192)):lunar||this.px>58?moonSphere:sphere;
+          mesh.geometry=this.px>(lunar&&u.passLight.value?235:680)?(detailSphere??=new T.SphereGeometry(1,320,192)):lunar||this.px>58?moonSphere:sphere;
         mesh.scale.setScalar(this.rad);
         inv.copy(mesh.quaternion).invert();
         if(camera.isOrthographicCamera)u.eye.value.set(0,0,1).applyQuaternion(camera.quaternion).applyQuaternion(inv).multiplyScalar(1e5);
@@ -114,15 +114,26 @@ export function makeMoons(system,planets,textures,resolution,visit){
     day.multiplyScalar(.59).addScaledVector(north,.808).normalize();
     return {yaw:Math.atan2(day.x,day.z),pitch:Math.asin(day.y)};
   }
+  const earthPair=new T.Vector2();
   function earthPitch(days,yaw){
     const b=planets[3];
     const a=yaw+Math.atan2(-b.pos.x,-b.pos.z);
-    const r=radial.fromArray(pointAt(satelliteOrbit(moons[0],days),1)).normalize();
+    const moon=moons[0],orbit=satelliteOrbit(moon,days);
+    const r=radial.fromArray(pointAt(orbit,1));
+    const axis=satelliteDimensions(moon,b,1).axis*(orbit.axisKm??moon.axisKm)/moon.axisKm;
+    const separation=r.length()*axis;
+    r.normalize();
     // Lift a new Earth view above the orbit at conjunction, without moving
     // the Moon or preventing later occultations when the viewer drags.
     for(const e of [.17,.32,.48,.64,.78,.88]){
       vec.set(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e));
-      if(Math.abs(vec.dot(r))<.75)return e;
+      if(Math.abs(vec.dot(r))<.75||e===.88){
+        // Reserve space for both limbs at selection, not on every drag.
+        inv.setFromEuler(new T.Euler(-e,a,0,'YXZ')).invert();
+        r.applyQuaternion(inv);
+        earthPair.set(r.x*separation,-r.y*separation);
+        return e;
+      }
     }
     return .88;
   }
@@ -233,7 +244,8 @@ export function makeMoons(system,planets,textures,resolution,visit){
       // Approaching a planet in the full scene must not require a UI selection.
       const casting=current<0&&primary.group.visible&&primary.depth>0&&primary.px>24;
       // A moon can still fill the viewport after the primary has left it.
-      const nearby=current<0&&primary.px>30&&!state.cosmic;
+      const nearby=current<0&&(primary.px>30&&!state.cosmic||pose.flyby===primary||
+        m.parent===pose.departure&&(m.parent===3||primary.px>.8));
       if(!state.physical&&!close&&!casting&&!nearby&&(active||m.parent!==3)){
         m.track.mesh.visible=m.group.visible=false;continue;
       }
@@ -283,7 +295,8 @@ export function makeMoons(system,planets,textures,resolution,visit){
       project(m,m.id);
       // Crossing an orbit in the overview should not upload every satellite
       // of an off-screen planet. A selected system still preloads its moons.
-      if(inspecting||close&&(!subject||m.group.visible&&m.px>2)||pose.isolation<.01&&m.group.visible&&
+      const passing=nearby&&pose.departure&&m.group.visible&&m.px>1.5;
+      if(inspecting||close&&(!subject||m.group.visible&&m.px>2)||passing||pose.isolation<.01&&m.group.visible&&
           (state.physical?m.px>1.5:nearby&&primary.px>72&&m.px>3))textures.want(m.textureKey);
     }
   }
@@ -408,5 +421,5 @@ export function makeMoons(system,planets,textures,resolution,visit){
     }
     return b.px<28;
   }
-  return {update,layout,locateAll,prepareMoon,pick,list:moons,outerRadius,vantage,earthPitch,daySide,moon:moons[0]};
+  return {update,layout,locateAll,prepareMoon,pick,list:moons,outerRadius,vantage,earthPitch,earthPair,daySide,moon:moons[0]};
 }

@@ -56,6 +56,12 @@ void main(){
       glare*=1.-.93*focus;
       flux*=1.-.73*focus;
     }
+  #elif defined(FLYBY)
+    // Mostly fine glints, with an occasional bright and wider halo.
+    float closeLight=1.-smoothstep(.025,.18,relative);
+    flux*=(.45+1.16*power)*(.88+.56*closeLight);
+    glare=(.022+.22*power*power)*(.58+.42*closeLight);
+    width=5.9+power*6.8;
   #elif defined(PASSAGE)
     // Expose just the moving foreground. The HYG layer and integrated
     // arm light remain responsible for the background in this range.
@@ -94,6 +100,9 @@ void main(){
       shift*=1.-smoothstep(.24,1.15,relative);
       float len=length(shift);
       float limit=small*(8.+13.*glare);
+      #ifdef FLYBY
+        limit=small*(15.+12.*power);
+      #endif
       trail=shift*(limit/(limit+len));
     }
   }
@@ -116,8 +125,14 @@ void main(){
   float source=exp(-d2*falloff);
   float smear=exp(-perp2*falloff)*(1.-.67*u);
   float motion=t2/(t2+sigma*sigma*2.5);
-  // Conserve the visual weight of the spot as the short exposure stretches.
-  float core=mix(source,smear,.82*motion)/(1.+.16*sqrt(t2)/sigma);
+  #ifdef FLYBY
+    // Keep a bright head on short, tapered trails. At rest this reduces
+    // to the same sharp point source, with no screen-space drift.
+    float core=source*(1.-.36*motion)+smear*motion*.48;
+  #else
+    // Conserve the visual weight of the spot as the short exposure stretches.
+    float core=mix(source,smear,.82*motion)/(1.+.16*sqrt(t2)/sigma);
+  #endif
   float halo=(.115+glare*.085)*exp(-19.*d2/(diameter*diameter));
   float radius=perp2/(diameter*diameter);
   vec3 light=tint*(core+halo);

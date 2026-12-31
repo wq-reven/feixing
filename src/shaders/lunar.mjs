@@ -25,6 +25,7 @@ ${eclipseGLSL}
 uniform int kind;
 #ifdef LUNAR_GLOBE
 uniform sampler2D craters;
+uniform float passLight;
 ${surfaceImagery}
 #else
 ${satelliteSurface}
@@ -51,6 +52,16 @@ void main(){
   #ifdef LUNAR_GLOBE
     // LRO albedo and topographic slope of the terrestrial Moon.
     vec2 gradient=(texture2D(relief,uv,-.31).rg-.5)*1.95;
+    float closePass=passLight*smoothstep(34.,150.,pixels);
+    float horizon=dot(N,L);
+    // Retain the mapped crater walls, temper the brightest isolated
+    // slopes and restore albedo contrast between the highlands and maria.
+    if(closePass>0.){
+      vec3 low=texture2D(surfaceMap,uv,1.85).rgb;
+      vec3 mid=texture2D(surfaceMap,uv,-.18).rgb;
+      map+=clamp(mid-low,vec3(-.09),vec3(.09))*(.48*closePass);
+      gradient*=mix(1.,.83*inversesqrt(1.+dot(gradient,gradient)*1.6),closePass);
+    }
     // The offline slope map spans several screen pixels under a long
     // lens. Keep its broad relief and add fine, surface-locked slopes.
     // Actual high-resolution WAC imagery replaces the illustrative layer.
@@ -96,6 +107,16 @@ void main(){
   #ifdef LUNAR_GLOBE
     float phase=clamp(-dot(parentDir,L),-1.,1.);
     ambient+=vec3(.061,.091,.141)*max(0.,dot(N,parentDir))*(.5+.5*phase);
+    if(closePass>0.){
+      // A slope cannot see the Sun far below the geometric horizon.
+      // Keep a narrow band of sunlit peaks along the terminator.
+      float horizonLight=smoothstep(-.070,.044,horizon);
+      float incidence=max(day,0.);
+      float ls=incidence/max(.09,incidence+max(0.,dot(N,V)));
+      float soil=sqrt(.60*incidence+.70*ls)*horizonLight;
+      diffuse=mix(diffuse,soil,closePass);
+      ambient+=closePass*vec3(.023,.029,.039)*(1.-smoothstep(.01,.45,horizon));
+    }
   #else
     float side=clamp(dot(N,parentDir),-1.,1.);
     float reflected=smoothstep(-.42,.35,side)*(.34+.66*max(0.,side));

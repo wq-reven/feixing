@@ -1,6 +1,7 @@
 import * as T from 'three';
 import catalogueURL from '../../assets/data/stars.bin?url';
 import centerURL from '../../assets/data/galactic-center.webp?url';
+import iceURL from '../../assets/data/polar-ice.webp?url';
 import {loadSky} from './sky.mjs';
 import {detailCache} from './texture-cache.mjs';
 import {detailDecoder,detailUploader} from './detail-textures.mjs';
@@ -18,7 +19,7 @@ const key=file=>file.split('/').pop().replace(/^\dk_/,'').split('.')[0];
 const low=new Map(Object.entries(previews).map(([path,url])=>[key(path),url]));
 // These maps only supply a scalar. Keep granules in RGBA as the moons also
 // sample its green channel, and AIA in RGB for the three separate bands.
-const solarMasks=new Set(['umbra','convection','flames']);
+const scalarMaps=new Set(['umbra','convection','flames','polar_ice']);
 const maps=new Map();
 for(const [path,url] of Object.entries(originals)){
   if(path.includes('/sky/'))continue;
@@ -64,10 +65,10 @@ export async function createResources(renderer,initial,redraw){
   });
   async function loadTexture(name,url,limit){
     const pluto=name==='pluto';
-    const tex=limit||pluto?await decode(url,Math.min(limit??512,renderer.capabilities.maxTextureSize),solarMasks.has(name),pluto):await loader.loadAsync(url);
+    const tex=limit||pluto?await decode(url,Math.min(limit??512,renderer.capabilities.maxTextureSize),scalarMaps.has(name),pluto):await loader.loadAsync(url);
     tex.name=name;
     tex.anisotropy=aniso;
-    if(name!=='saturn_ring_alpha')tex.wrapS=T.RepeatWrapping;
+    if(name!=='saturn_ring_alpha'&&name!=='polar_ice')tex.wrapS=T.RepeatWrapping;
     if(name==='convection')tex.wrapT=T.RepeatWrapping;
     return tex;
   }
@@ -118,13 +119,17 @@ export async function createResources(renderer,initial,redraw){
     tasks.push(loadTexture(name,low.get(name)||url).then(texture=>textures[name]=texture));
   }
   await Promise.all(tasks);
+  // No polar atlas request on the ordinary solar-system page.
+  maps.set('polar_ice',iceURL);
+  const ice=textures.polarIce=new T.DataTexture(new Uint8Array(1),1,1,T.RedFormat);
+  ice.name='polar_ice';ice.needsUpdate=true;
 
   // Register shared uniforms once. A texture can be referenced by several
   // materials, so every binding must be restored before disposal.
   textures.link=uniforms=>{
     for(const slot of Object.values(uniforms)){
       const name=slot.value?.name;
-      if(low.has(name))detail.bind(name,slot);
+      if(low.has(name)||name==='polar_ice')detail.bind(name,slot);
     }
   };
   textures.moon=(name,uniform)=>{
@@ -133,18 +138,24 @@ export async function createResources(renderer,initial,redraw){
     return id;
   };
   textures.want=detail.want;
-  function update(objects,focus,belt,flight,camera,screen,dpr,moving,moon){
+  let iceReady=null;
+  function update(objects,focus,belt,flight,camera,screen,dpr,moving,moon,pose){
     const need=(...names)=>names.forEach(detail.want);
+    const passing=pose.flybyTime!==undefined&&pose.level<1;
+    const earth=objects[3];
+    const iceView=pose.passLight&&pose.polarDeparture&&earth.group.visible&&earth.px>145;
+    const moonView=pose.passLight&&moon.group.visible&&moon.px>100;
     if(profile.id!=='low'){
-      if(focus>0&&focus<objects.length)need('glare');
-      if(focus===MOON)need('lunar','lunar_slope');
+      if(iceView)need('polar_ice');
+      if(focus>0&&focus<objects.length||passing&&pose.flybyTime>5)need('glare');
+      if(focus===MOON||moonView||passing&&pose.flybyTime>7&&pose.flybyTime<21)need('lunar','lunar_slope');
       if(focus>MOON)need('granules','convection','glare');
       if(focus>=4&&focus<objects.length)need('granules');
       objects.forEach((b,i)=>{
-        // Start decoding before the preview is visibly enlarged. Do this
-        // only during a manual approach, not on a fly-by of other bodies.
+        // A planned pass can decode the map before the first large limb
+        // appears. Unrelated off-screen bodies keep their previews.
         const approaching=moving&&i>0&&b.px>72&&b.onScreen;
-        if(focus!==i&&!((focus<0&&!flight||focus>MOON)&&b.group.visible&&(b.px>110||approaching)))return;
+        if(focus!==i&&pose.incoming!==b&&!((focus<0&&!flight||focus>MOON)&&b.group.visible&&(b.px>110||approaching)))return;
         if(i===0){
           need('aia2284',b.u.photosphere.value?'umbra':'flames','convection','granules','glare');
         }
@@ -155,8 +166,8 @@ export async function createResources(renderer,initial,redraw){
           need('earth_daymap');
           if(progress>=.14)need('earth_lights');
           if(progress>=.30&&b.px<6200)need('earth_relief');
-          if(progress>=.46)need('lunar');
-          if(progress>=.61)need('lunar_slope');
+          if(!passing&&progress>=.46)need('lunar');
+          if(!passing&&progress>=.61)need('lunar_slope');
         }
         else{
           need(b.map||b.en.toLowerCase());
@@ -167,7 +178,12 @@ export async function createResources(renderer,initial,redraw){
       if(focus===objects.length||belt.near)need('mercury','lunar_slope','granules');
     }
     detail.commit();
-    tiles.update(objects,profile,camera,screen,dpr,flight,moving,focus,moon);
+    const u=earth.u;
+    if(u.polarIce.value===ice)iceReady=null;
+    else if(iceReady===null)iceReady=performance.now();
+    u.iceWeight.value=iceView&&iceReady!==null?T.MathUtils.smoothstep(performance.now()-iceReady,0,310):0;
+    if(iceView&&iceReady!==null&&u.iceWeight.value<1)redraw();
+    tiles.update(objects,profile,camera,screen,dpr,flight,moving,focus,moon,pose.flyby===moon||moonView);
   }
   async function change(next){
     const token=++skyGeneration;

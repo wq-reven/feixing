@@ -33,7 +33,7 @@ void main(){
   // At a few dozen pixels only the low frequency radiance is resolvable.
   float closeup=max(solarCloseup,smoothstep(63.,200.,screenRadius));
   float resolved=smoothstep(38.,106.,solarPixels);
-  vec3 farDisk=white;
+  vec3 farDisk=mix(white,vec3(1.,.997,.972),flightLight);
   if(resolved<1.){
     float network=dot(texture2D(albedo,uv,-.3).rgb,vec3(.57,.25,.18))-.41;
     farDisk+=vec3(.11,.38,.54)*network*(1.-flightLight);

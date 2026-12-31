@@ -48,7 +48,9 @@ export const moonCount=parent=>tables[parent]?.length||0;
 export function satelliteDimensions(m,b,scale){
   const physicalRadius=m.km/b.equator;
   return {
-    axis:scale===2?m.axisKm/b.equator:m.displayAxis,
+    // Compare diameters with a slightly wider lunar baseline. True AU
+    // views and flights still use the uncompressed ephemeris axis.
+    axis:scale===2?m.axisKm/b.equator:scale===1&&m.parent===3?2.75:m.displayAxis,
     radius:scale===0&&m.displayRadius?m.displayRadius:physicalRadius
   };
 }

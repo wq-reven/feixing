@@ -132,7 +132,7 @@ vec3 terrain(vec3 base,vec2 uv) {
 // Lighting is evaluated in the body's unspun equatorial frame. UVs move
 // with the surface, so the night texture and daylight coastline stay locked.
 export const planetSurface=`
-uniform float screenRadius,spinStep;
+uniform float screenRadius,spinStep,passLight;
 uniform vec3 moonLight;
 #ifndef EARTH
 uniform float backscatter;
@@ -218,6 +218,17 @@ vec3 cloudBands(vec3 base,vec2 uv,float strength){
     float trail=smoothstep(.045,.26,base.r-base.b);
     base*=1.+envelope*(.17*stream+.062*(crest-.53)+.059*field);
     base+=envelope*vec3(.83,.895,1.)*(.033+.042*trail)*white;
+    if(passLight>0.){
+      // Short wisps follow local shear, avoiding uniform stripes over
+      // the photographed belts. Let the mip chain filter them on exit.
+      float fold=.022*stream+.004*wave+.008*jet;
+      vec2 filament=vec2(uv.x*3.+.047*jet, .48+2.6*k+fold);
+      filament.y=.5+.42*sin((filament.y-.48)*3.8);
+      float curl=texture2D(granules,filament,-.14).r-.535;
+      float wisps=texture2D(granules,vec2(uv.x*6.+.18*curl+.21*jet,
+        .5+.4*sin(32.*k+fold*4.+.18*curl)),.12).g-.535;
+      base+=envelope*(.55+.45*trail)*vec3(.83,.90,1.)*(.115*curl+.073*wisps+.081*stream);
+    }
   #elif defined(SATURN)
     float stripe=sin(k*246.+.72*jet+.45*field);
     base+=envelope*vec3(.79,.85,.99)*(.121*stream+.024*jet+.009*stripe+.042*white);
@@ -245,6 +256,7 @@ void main(){
   float mu=clamp(dot(N,V),0.,1.),sun=dot(N,L);
   float rim=1.-mu,phase=dot(V,L);
   float overview=1.-smoothstep(25.,140.,screenRadius);
+  float passing=passLight*(1.-overview)*(1.-smoothstep(.015,.078,abs(spinStep)));
   vec2 uv=vec2(st.x-spin, st.y);
   #ifdef EARTH
     if(screenRadius>4000.)uv=groundUV(st)-vec2(spin,0.);
@@ -310,6 +322,20 @@ void main(){
       base=mix(base,vec3(.83,.54,.37),.13);
       base=mix(base,vec3(.94,.86,.77),smoothstep(.55,.88,tex.g)*.77);
       light+=.055*smoothstep(-.13,.07,sun);
+      if(passing>0.){
+        // The colour mosaic already has relief. Keep regional contrast,
+        // but don't turn every dark material boundary into a cast shadow.
+        vec3 regional=texture2D(albedo,uv,2.86).rgb;
+        vec3 textureBand=clamp(tex-regional,vec3(-.104),vec3(.10));
+        base+=passing*textureBand*vec3(.51,.40,.32);
+        float raked=max(0.,sun+.43*(dot(localN,L)-sun));
+        float dust=smoothstep(-.135,.20,sun);
+        float direct=sqrt(raked*(.69+.49/max(.28,raked+mu)));
+        float lit=direct*smoothstep(-.062,.098,sun)+.093*dust;
+        light=mix(light,lit,passing*.85);
+        float veil=dust*(.025+.12*rim*rim);
+        base=mix(base,vec3(.94,.59,.41),passing*veil);
+      }
     #else
       ambient*=.72;
       discardHaze=1.;
@@ -326,11 +352,21 @@ void main(){
     float detail=tex.g-texture2D(albedo,uv,1.87+max(0.,log2(screenRadius/425.))).g;
     base*=1.+.78*clamp(detail,-.126,.126)*(1.-smoothstep(.05,.22,spinStep));
     light*=.985-.19*rim*rim;
+    if(passing>0.){
+      // Luminance contrast in separate width bands reveals the white
+      // plumes without boosting colour noise or clipping the light zones.
+      float belts=texture2D(albedo,uv,3.15).g;
+      float lanes=texture2D(albedo,uv,1.16).g;
+      float fine=clamp(tex.g-lanes,-.08,.08);
+      float middle=clamp(lanes-belts,-.096,.096);
+      float resolved=passing*smoothstep(.015,.45,mu);
+      base+=resolved*(.93*fine+.57*middle)*vec3(1.,.977,.946);
+    }
   #endif
   #ifdef JUPITER
     base=mix(base,base*vec3(1.1,.90,.84),smoothstep(.045,.26,tex.r-tex.b));
     vec3 vortex=vec3(1.03,.445,.216)*(.7+tex.g*.42+.078*storm.y);
-    base=mix(base,vortex,.68*storm.x*(1.-overview));
+    base=mix(base,vortex,(.68-.21*passing)*storm.x*(1.-overview));
     base+=vec3(.116,.095,.074)*storm.z*(1.-overview);
     if(stormStudy)light=max(light,.66*pow(mu,.67));
   #endif
@@ -371,12 +407,18 @@ void main(){
   #endif
   #if defined(VENUS) || defined(JUPITER) || defined(SATURN) || defined(URANUS) || defined(NEPTUNE)
     base=cloudBands(base,uv,smoothstep(70.,265.,screenRadius)*(1.-smoothstep(.02,.12,abs(spinStep))));
+    // Diffuse skylight reaches the high cloud deck just past dusk.
+    // Keep the night side dark and fade this out with distance.
+    float twilight=smoothstep(-.165,.015,sun)*(1.-smoothstep(.0,.64,sun));
+    ambient+=passing*(.019+.12*twilight)*(.53+.47*mu);
+    light*=1.+passing*.092*(1.-rim*rim);
   #endif
   light*=directSun(p);
   vec3 rgb=base*(vec3(.72,.83,1.)*ambient+vec3(1.036,1.005,.985)*light);
   rgb+=base*vec3(.77,.88,1.)*max(0.,dot(N,moonLight))*(1.-terminator);
   float scatter=pow(rim,3.75)*smoothstep(-.21,.73,sun);
   rgb+=air*haze*(.056*pow(rim,4.)+.77*scatter);
+  rgb+=passing*haze*mix(air,vec3(1.,.87,.72),.41)*pow(rim,9.)*smoothstep(-.18,.28,sun)*.88;
   if(haze>0.&&backscatter>.001){
     vec3 toward=L-V*phase;
     float arc=clamp(dot(toward,N)/max(.0001,length(toward)),0.,1.);

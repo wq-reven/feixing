@@ -203,7 +203,7 @@ export function setupUI(state,action){
   $('#backlight').onclick=()=>setStudy(false,true);
   $('#specialStudy').onclick=()=>action.explore('storm');
   function showModes(explore){
-    $('#exploreList [data-mode=galaxy] span').textContent=state.focus===0?'从太阳到银河系':'从地球到银河系';
+    $('#exploreList [data-mode=galaxy] span').textContent=state.cosmic?'播放或暂停穿行':'穿行至可观测宇宙';
     $('#focusList').hidden=explore;
     $('#exploreList').hidden=!explore;
     $('#targetsTab').setAttribute('aria-expanded',String(!explore));
@@ -211,6 +211,7 @@ export function setupUI(state,action){
   }
   $('#targetsTab').onclick=()=>showModes(false);
   $('#exploreTab').onclick=()=>showModes(true);
+  $('#cosmos').onclick=()=>{closeMenu();action.explore('cosmos')};
   for(const button of document.querySelectorAll('#exploreList button')){
     button.onclick=()=>{closeMenu();action.explore(button.dataset.mode)};
   }
@@ -486,7 +487,7 @@ export function setupUI(state,action){
     document.body.classList.toggle('inspect',!!b||compareRock);
     normalOption.hidden=!state.flightView;
     $('#focusList').children[freeIndex].hidden=!!state.cosmic;
-    $('#focus span').textContent=state.cosmic?'银河之旅':b?b.name:inBelt?'小行星带':state.roaming?'选择天体':state.flightView?'正常视角':state.outer?'柯伊伯带':'全景视角';
+    $('#focus span').textContent=state.cosmic?(action.isCosmos()?'宇宙模式':'银河之旅'):b?b.name:inBelt?'小行星带':state.roaming?'选择天体':state.flightView?'正常视角':state.outer?'柯伊伯带':'全景视角';
     $('#outerInfo').hidden=!state.outer||!!state.flightView;
     $('#fly').setAttribute('aria-pressed',String(state.roaming));
     $('#fly').title=state.roaming?'原地切回正常视角 (V) · 返回全景 (R)':'自由视角 (V) · 左键环顾，右键平移，WASD 移动，Q/E 升降';

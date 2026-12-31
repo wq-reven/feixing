@@ -1,10 +1,11 @@
 // Count distinct foreground crossings, not particles allocated or drawn.
 import assert from 'node:assert/strict';
-import {Vector3,PerspectiveCamera} from 'three';
+import {Matrix4,Vector3,PerspectiveCamera} from 'three';
 import {galacticFrame} from '../src/astronomy/frames.mjs';
 import {AU} from '../src/astronomy/orbits.mjs';
 import {cosmicZoom,LY,R0} from '../src/core/cosmic-zoom.mjs';
 import {associations,buildFields} from '../src/core/star-fields.mjs';
+import {fillForeground,foregroundCapacity} from '../src/core/stellar-foreground.mjs';
 
 // A face-on projection must sample the column above and below the Sun.
 // The old cylindrical cutoff left it completely empty inside 125 ly.
@@ -53,3 +54,43 @@ for(let frame=0;frame<=620;frame++){
 console.log('Distinct foreground crossings',crossings.size,'last solar distance (ly)',Math.round(last));
 assert.ok(crossings.size>60&&last>9000,'Gap before the Orion arm');
 assert.ok(Math.abs(view.current.level-5)<.0001,'Oort to Orion must still take 31 seconds');
+
+// A bright background can mask an empty foreground. Count stars crossing
+// the screen at speed on the actual camera path, before and after the HYG
+// transition. Include all four sides and check the buffer never clips.
+const unit=LY*AU,inverse=galacticFrame.clone().invert();
+const model=new Matrix4().makeRotationFromQuaternion(galacticFrame).scale(new Vector3(unit,unit,unit));
+const clip=new Matrix4(),previous=new Matrix4(),eye=new Vector3(),prior=new Vector3();
+const buffer={pos:new Float32Array(3*foregroundCapacity),light:new Float32Array(4*foregroundCapacity)};
+const moving=[],edges=[0,0,0,0];
+view.seek(3,true);view.toggle();
+for(let i=0;i<=31*60;i++){
+  if(i)view.advance(1/60);
+  const {camera}=view.frame(1536,864,zero,zero);
+  eye.copy(camera.position).applyQuaternion(inverse).divideScalar(unit);
+  const distance=eye.length();
+  previous.copy(clip);
+  clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(model);
+  if(distance<8||distance>12600)continue;
+  const n=fillForeground(buffer,eye,clip);
+  assert.ok(n<foregroundCapacity,'Foreground buffer full');
+  let count=0;
+  for(let j=0;j<n;j++){
+    if(buffer.light[4*j+1]<.21)continue;
+    p.fromArray(buffer.pos,3*j);
+    assert.ok(p.length()>4.29,'Simulated star closer than Proxima');
+    const range=p.distanceTo(eye)/distance;
+    if(range<.032||range>.18)continue;
+    prior.copy(p).applyMatrix4(previous);p.applyMatrix4(clip);
+    const x=Math.abs(p.x),y=Math.abs(p.y);
+    if(x>1||y>1||Math.hypot(768*(prior.x-p.x),432*(prior.y-p.y))<4)continue;
+    count++;
+    if(Math.max(x,y)>.65)edges[x>y?p.x<0?0:1:p.y<0?2:3]++;
+  }
+  moving.push(count);
+}
+moving.sort((a,b)=>a-b);
+const median=moving[moving.length>>1];
+console.log('Fast foreground stars per frame, minimum / median',moving[0],median,'edge counts',edges);
+assert.ok(moving.length>1400&&moving[0]>100&&median>250,'Sparse stellar passage');
+assert.ok(edges.every(n=>n>moving.length*12),'Missing peripheral motion');

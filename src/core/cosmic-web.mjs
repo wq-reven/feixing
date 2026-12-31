@@ -30,10 +30,10 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
   const layers=[],markers=[];
   // The footprints already have an analytic falloff. A single-sample
   // accumulation pass avoids MSAA on hundreds of thousands of overlaps.
-  const survey=new T.Scene(),size=new T.Vector2(),light={value:null};
+  const survey=new T.Scene(),size=new T.Vector2(),light={value:null},haze={value:0};
   survey.matrixAutoUpdate=false;
   const composite=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms:{light,texel:{value:new T.Vector2()}},vertexShader:combineVS,fragmentShader:combineFS,
+    uniforms:{light,haze,texel:{value:new T.Vector2()}},vertexShader:combineVS,fragmentShader:combineFS,
     transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending
   }));
   composite.frustumCulled=composite.visible=false;
@@ -60,6 +60,7 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
   }
   const unit=unitLy*mpcLy;
   const common={unit:{value:unit},focal:{value:1},span:{value:1},depth:{value:1},
+    reach:{value:0},discs:{value:0},members:{value:0},
     screen,basin:{value:attractor.clone().divideScalar(mpcLy)}};
   let started=false,ready=false,failed=false;
   function layer(data,kind,order){
@@ -71,20 +72,20 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
     if(data.axes)geometry.setAttribute('axis',new T.InstancedBufferAttribute(data.axes,3));
     const opacity={value:0};
     const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-      uniforms:{...common,opacity,radiusMpc:{value:data.radius||0}},defines:{[kind]:1},transparent:true,depthTest:false,depthWrite:false,
+      uniforms:{...common,opacity},defines:{[kind]:1},transparent:true,depthTest:false,depthWrite:false,
       blending:T.AdditiveBlending,vertexShader:webVS,fragmentShader:webFS
     }));
     mesh.scale.setScalar(mpcLy);
     mesh.visible=mesh.frustumCulled=false;
     mesh.renderOrder=order;
     survey.add(mesh);
-    layers.push({mesh,opacity,count:data.count,kind,radius:data.radius,primed:false});
+    layers.push({mesh,opacity,count:data.count,kind,ranges:data.ranges,primed:false});
     return compile(mesh);
   }
   async function prepare(){
     started=true;
     try{
-      const {centres,stars,hubs,fog,specks,volumes}=await loadSurvey();
+      const {centres,stars,hubs,fog,specks,outer}=await loadSurvey();
       if(centres.length!==clusterNames.length*3)throw Error('Unexpected survey landmarks');
       markers.push(reference('laniakea','拉尼亚凯亚',attractor),
         reference('greatAttractor','巨引源区域',attractor),reference('virgoCluster','室女座星系团',virgoCentre),
@@ -97,7 +98,7 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
         await layer(data,kind,order);
         redraw();
       }
-      for(const volume of volumes)await layer(volume,'DEEP',-16.88);
+      await layer(outer,'DEEP',-16.88);
       ready=true;redraw();
     }catch(e){
       failed=true;redraw();
@@ -111,19 +112,54 @@ export function cosmicWeb(group,unitLy,screen,redraw,compile){
     common.span.value=span;
     common.depth.value=pose.dist/unit;
     common.focal.value=pose.f;
-    // One invisible instance registers the static attributes and primes
-    // each pipeline on the earlier approach, before the next scale begins.
-    const signal=ready?Math.max(pose.surveyWeight,smoothstep(span,4.68,15)):0;
+    // Start the distant part of the survey once the far plane includes
+    // it. The local catalogue still owns Virgo and its foreground.
+    const opening=smoothstep(pose.mapLevel,8.90,9.055)*smoothstep(span,3.58,5.45);
+    const signal=ready?Math.max(pose.surveyWeight,opening,smoothstep(span,4.68,15)):0;
+    // Seeing far behind Virgo and resolving individual cluster galaxies
+    // are independent. A narrow depth slice can still show small discs.
+    common.reach.value=1-smoothstep(span,13,93);
+    common.discs.value=1-smoothstep(span,134,495);
+    common.members.value=Math.max(pose.surveyWeight,smoothstep(span,20,96));
+    // Until the filaments resolve, retain sharp cores with a single
+    // sample per screen pixel. Introduce the soft footprint gradually.
+    haze.value=smoothstep(span,20,57);
     const diffuse=ready?smoothstep(span,6,52):0;
+    // The outer network is one continuous extension of the survey.
+    // Its inner ends are attached to the outermost reconstructed peaks.
+    // Dim the structure only once as the microwave sky fills the frame.
+    const web=1-smoothstep(Math.log(span),Math.log(6400),Math.log(23300));
+    const surveyDetail=1-smoothstep(span,580,2540);
+    // Retire subpixel samples of the nearby reconstruction before
+    // drawing the microwave sky over the full viewport.
+    const localDetail=(1-smoothstep(span,1650,4600))*Math.min(1,(530/span)**1.12);
+    // Bound the same frustum and depth interval as webVS. The camera
+    // target can be off-centre when orbiting or zooming on a marker.
+    const {x:w,y:h}=screen.value;
+    const ray=Math.hypot(w*(.66+Math.abs(pose.x-.5)),h*(.66+Math.abs(pose.y-.5)))/pose.f;
+    const slab=.68*span;
+    const distance=pose.target.length()/unit;
+    const limit=distance+Math.hypot(slab,ray*(common.depth.value+slab));
+    const extension=ready?Math.max(smoothstep(span,115,200),smoothstep(distance,140,230))*web:0;
     composite.visible=false;
     for(const l of layers){
-      const r=l.radius;
-      const alpha=r?diffuse*smoothstep(span/r,.255,.59)*(1-smoothstep(span/r,1.08,2.24)):
-        (l.kind==='SURVEY'?signal:diffuse)*(1-smoothstep(span,560,1550))*Math.min(1,(545/span)**1.64);
-      l.mesh.visible=(!l.primed||alpha>.001)&&!failed;
+      const alpha=l.kind==='DEEP'?extension:
+        l.kind==='SURVEY'?signal*surveyDetail*Math.min(1,545/span):
+        (ready&&l.kind==='SPECK'?Math.max(pose.surveyWeight,diffuse):diffuse)*localDetail;
+      let count=l.count;
+      if(l.ranges){
+        count=0;
+        for(const block of l.ranges){
+          if(block.min>limit)break;
+          count=block.end;
+        }
+      }
+      // Prime each pipeline with one invisible instance before use.
+      const visible=count>0&&alpha>.001;
+      l.mesh.visible=(!l.primed||visible)&&!failed;
       if(l.mesh.visible)composite.visible=true;
-      l.mesh.geometry.instanceCount=alpha>.001?l.count:1;
-      l.opacity.value=alpha;
+      l.mesh.geometry.instanceCount=visible?count:1;
+      l.opacity.value=visible?alpha:0;
     }
     if((span<1||span>26000)&&target&&!composite.visible)release();
   }

@@ -1,3 +1,5 @@
+import {galaxyLight} from './galaxy-light.mjs';
+
 // Integrate in the inclined local frame of each galaxy. Units are optical
 // radii. Survey products weight the populations, never a view-facing plane.
 export const groupVS=`
@@ -21,10 +23,9 @@ float sq(float a){return a*a;}
 float gauss(vec3 a){return exp(-dot(a,a));}
 `;
 
-export const groupFS=field+`
+export const groupFS=field+galaxyLight+`
 varying vec3 surface;
 uniform vec3 viewer;
-uniform sampler2D clouds;
 uniform float weight,pixels;
 vec3 structure(vec3 p,float lod){
   vec2 q=p.xy+vec2(.31,.57)*p.z;
@@ -82,7 +83,8 @@ void main(){
     front=max(front,min(a,b));back=min(back,max(a,b));
   }
   float face=abs(ray.z);
-  float lod=log2(298./max(1.,pixels))-.37;
+  float px=max(1.,pixels*dpr);
+  float lod=log2(298./px)-.37;
   const int steps=21;
   float stride=max(0.,(back-front)/float(steps));
   vec3 light=vec3(0.);
@@ -103,7 +105,7 @@ void main(){
   }
   if(disc&&depth>0.){
     float offset=length(centre);
-    float bulge=kind==0?1.42*exp(-offset*10.)+2.45*exp(-offset*58.)+.104*exp(-offset*3.9):.32*exp(-offset*37.);
+    float bulge=kind==0?1.24*exp(-offset*11.)+3.85*exp(-offset*97.)+.104*exp(-offset*3.9):.32*exp(-offset*37.);
     light+=vec3(1.,.755,.49)*bulge*(.18+.82*coreTransmission);
   }
   // The mid-plane has a much smaller scale height than the old stars.
@@ -115,11 +117,43 @@ void main(){
       vec3 narrow=tracer(xy,lod-.37);
       vec3 broad=tracer(xy,lod+2.2);
       vec3 n=structure(vec3(xy,0.),lod);
-      float dust=clamp(narrow.g-.54*narrow.b+1.45*(narrow.g-broad.g)+.93*n.g,0.,1.);
-      float hot=max(0.,narrow.b-broad.b*.78+.19*n.r);
-      float amount=(1.-smoothstep(.78,1.14,r))*smoothstep(.045,.23,face);
-      light*=max(.18,1.+amount*(n.r*.65+n.b*.44-.81*dust));
-      light+=vec3(.35,.60,1.)*hot*amount*.47;
+      float amount=(1.-smoothstep(.78,1.12,r))*smoothstep(.045,.21,face);
+      float level=smoothstep(12.,75.,px);
+      float footprint=px*sqrt(max(.16,face));
+      vec4 f=filaments(xy,disc?1.11:.32,footprint,float(kind)+.75);
+      vec3 high=narrow-broad;
+      float dust=narrow.g-.50*narrow.b+1.24*high.g+.56*n.g;
+      float hot=max(0.,narrow.b-.75*broad.b+.26*n.r+high.b*.53);
+      float activity=.38*narrow.g+.68*narrow.b+.15*exp(-2.5*r);
+      vec3 relief=vec3(0.);
+      if(kind==0){
+        // A tightly wound dust front in the infrared ring. Keep the
+        // old stars and the central light visible on the near side.
+        float a=atan(xy.y,xy.x+.00001);
+        float winding=2.*a+17.6*log(.16+r)+1.82*n.r+.68*f.r+1.38*sin(a-.53);
+        float lane=.5+.5*cos(winding);
+        float arms=smoothstep(.11,.28,r)*(1.-smoothstep(.68,1.,r));
+        float ring=arms*(.13+1.12*narrow.g+.39*narrow.r);
+        float broken=smoothstep(-.22,.15,n.b+.55*f.g-.26*high.g);
+        dust+=level*ring*((.60+.59*broken)*pow(lane,5.)-.22+.48*f.r);
+        activity+=ring*(.14+.23*sq(1.-lane));
+        float opticalLod=log2(457./max(1.,footprint))-.6;
+        if(hasOptical>.5)relief=population(xy,0.,opticalLod)-.502;
+        light+=vec3(.43,.55,.86)*activity*(.17+.11*level)*amount;
+        light+=vec3(.76,.42,.18)*exp(-5.4*r)*amount*.22;
+      }
+      float cells=f.g+.42*f.b;
+      float haze=level*(.68*f.r+.31*f.g-.42*f.b)*smoothstep(.05,.26,r);
+      float attenuation=clamp(dust+haze,-.44,1.62);
+      float gain=.44*n.r+.26*n.b+level*(.48*cells+.41*high.b);
+      vec3 screenDust=vec3(.76,1.,1.23)*attenuation;
+      vec3 contrast=2.12*relief+.37*dot(relief,luma);
+      light*=exp(amount*clamp(gain+contrast*level-screenDust,vec3(-2.45),vec3(1.15)));
+      float clumps=level*activity*(smoothstep(.11,.53,cells)+1.8*f.a);
+      vec3 blue=vec3(.45,.69,1.12);
+      vec3 ionised=vec3(1.22,.18,.34)*smoothstep(.19,.56,f.b-.42*f.r);
+      light+=amount*(blue*hot*.49+clumps*(.62*blue+ionised))*
+        (1.-.66*clamp(attenuation,0.,1.));
     }
   }
   float peak=max(light.r,max(light.g,light.b));
@@ -138,11 +172,12 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   vec3 gas=tracer(position.xy,0.);
   float r=length(position.xy);
-  float scale=(1.-smoothstep(.55,1.05,r))*smoothstep(65.,280.,pixels);
+  float scale=(1.-smoothstep(.68,1.04,r))*smoothstep(65.,330.,pixels);
   float blue=clamp(.44+gas.b*.87+power.y-.67,0.,1.);
-  float source=(gas.b*.75+gas.g*.31+.1*exp(-3.*r))*(.066+power.x*.51);
+  float source=(gas.b*.78+gas.g*.36+.17+.12*exp(-3.*r))*(.044+power.x*.71);
+  source*=mix(.28,1.,smoothstep(.04,.32,r));
   tint=weight*scale*source*mix(vec3(1.,.74,.54),vec3(.64,.82,1.),blue);
-  gl_PointSize=max(1.65,(1.67+power.x*2.1)*dpr);
+  gl_PointSize=max(1.65,(1.58+power.x*1.64)*dpr);
 }`;
 export const knotsFS=`
 varying vec3 tint;

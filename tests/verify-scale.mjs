@@ -33,8 +33,8 @@ try{
   });
   await openViewer(p);
   await p.waitForSelector('#loading.done',{state:'attached'});
+  assert.equal(await p.innerText('#scale span'),'直径等比','Open the diameter comparison by default');
   await p.click('#toggle');
-  await p.click('#scale');await p.click('#scaleMenu button:nth-child(2)');
   await p.waitForTimeout(1000);
   assert.equal(await p.innerText('#scale span'),'直径等比');
   async function check(id){

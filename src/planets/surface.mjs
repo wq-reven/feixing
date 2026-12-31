@@ -46,13 +46,13 @@ export function buildBody(data,textures,scene){
     contrast:data.contrast||1, polar:data.flat||1, haze:data.haze||0, air:new T.Color(data.tint).convertLinearToSRGB(),
     spin:0,spinStep:0,showClouds:true,cloudOpacity:1,clockSec:0,radius:1,backscatter:0,sunward:new T.Vector3(),eye:new T.Vector3(),light2D:new T.Vector3(),
     eclipse:Array.from({length:7},()=>new T.Vector4()),eclipseCount:0,sunSize:0,sunParallax:0,moonLight:new T.Vector3(),
-    screenRadius:0,solarCloseup:0,photosphere:0,umbra:textures.umbra,convection:textures.convection,lunarSlope:textures.lunar_slope,granules:textures.granules,glint:textures.glare,flames:textures.flames,
+    screenRadius:0,passLight:0,solarCloseup:0,photosphere:0,umbra:textures.umbra,convection:textures.convection,lunarSlope:textures.lunar_slope,granules:textures.granules,glint:textures.glare,flames:textures.flames,
     ringmap:textures.saturn_ring_alpha,night:textures.earth_lights,clouds:textures.earth_ir});
   if(sun)Object.assign(u,uniforms({flightLight:0,solarPixels:0}));
   if(saturn)u.ringTime={value:0};
   if(data.en==='Jupiter')Object.assign(u,uniforms({stormPhase:0,stormCentre:new T.Vector2(.370,.389),stormStudy:false}));
   if(data.en==='Earth')Object.assign(u,uniforms({onlineEnabled:false,onlineTable:null,
-    earthRelief:textures.earth_relief,earthGrain:earthGrain()}));
+    earthRelief:textures.earth_relief,earthGrain:earthGrain(),polarIce:textures.polarIce,iceWeight:0}));
   if(data.en==='Earth'||data.en==='Mars'){
     Object.assign(u,uniforms({surfaceEnabled:false,surfaceTable:null,surfaceLayers:null}));
   }

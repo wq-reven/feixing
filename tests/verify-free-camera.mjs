@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {Euler,PerspectiveCamera,Quaternion,Vector2,Vector3} from 'three';
-import {cosmicZoom,LY,validCosmic} from '../src/core/cosmic-zoom.mjs';
+import {cosmicZoom,LY,validCosmic,sunDeparture,tourDuration} from '../src/core/cosmic-zoom.mjs';
 import {navigation} from '../src/core/navigation.mjs';
+import {skyFocal} from '../src/core/sky.mjs';
 import {galacticFrame} from '../src/astronomy/frames.mjs';
 import {AU} from '../src/astronomy/orbits.mjs';
 import {stellarFlight} from '../src/core/stellar-flight.mjs';
@@ -10,6 +11,49 @@ import {nucleus,coreView,coreSpan} from '../src/core/galactic-core.mjs';
 const zero=new Vector3();
 const target=new Vector3(3.044,-.139,-2.931);
 const proxima=target.clone().applyQuaternion(galacticFrame).multiplyScalar(LY*AU);
+// Measure the full rotation, including roll around the optical axis. A
+// comparison of the endpoints alone misses a spin followed by a reversal.
+for(const [w,h] of [[1536,864],[390,844]]){
+  const trip=cosmicZoom(),eye=new PerspectiveCamera(),fps=60;
+  eye.quaternion.copy(sunDeparture);
+  trip.begin(0,{target:zero,x:.5,y:.47,dist:30},eye,1500,w,h,1,.001);
+  const previous=eye.quaternion.clone(),delta=new Quaternion();
+  const sky=trip.frame(w,h,zero,zero).skyFocal;
+  const pole=new Vector3(0,1,0).applyQuaternion(galacticFrame),normal=new Vector3();
+  let opening=0,stellar=0,roll=0,crossing=0,finale=0,peak=0;
+  trip.toggle();
+  for(let i=1;i<=tourDuration*fps;i++){
+    trip.advance(1/fps);
+    const pose=trip.frame(w,h,zero,zero),q=pose.camera.quaternion;
+    if(pose.skyWeight>0)assert.ok(Math.abs(pose.skyFocal/sky-1)<1e-6,'Backdrop magnified during pullback');
+    const angle=previous.angleTo(q)*180/Math.PI;
+    delta.copy(previous).invert().multiply(q);
+    previous.copy(q);
+    peak=Math.max(peak,angle*fps);
+    if(w>h&&i>=66*fps&&i<=85*fps){
+      // The disc's long axis is perpendicular to its projected pole.
+      normal.copy(pole).transformDirection(pose.camera.matrixWorldInverse);
+      const slope=Math.atan2(Math.abs(normal.x),Math.abs(normal.y));
+      assert.ok(slope<Math.PI/10,'Milky Way tilted too far at '+i/fps+'s');
+    }
+    if(i<=35*fps)opening+=angle;
+    else if(i<=43*fps)stellar+=angle;
+    if(i>77*fps)roll+=2*Math.atan2(Math.abs(delta.z),Math.abs(delta.w))*180/Math.PI;
+    if(i>100*fps&&i<=129*fps)crossing+=angle;
+    if(i>129*fps)finale+=angle;
+  }
+  assert.ok(opening>5&&opening<16&&peak<6,'Unexpected turn during the Sun tour');
+  assert.ok(stellar>3&&stellar<10,'Keep a gentle turn as Sirius comes into view');
+  assert.ok(roll<11&&crossing<32&&finale<8,'Excess rotation on the galaxy map');
+  trip.seek(4,true);
+  const map=trip.frame(w,h,zero,zero).camera;
+  const pin=proxima.clone().project(map),sun=zero.clone().project(map);
+  assert.ok(Math.hypot((pin.x-sun.x)*w/2,(pin.y-sun.y)*h/2)>12,'Sun captures the Centauri pinch');
+  // Match the inspection sky on the first frame even with optical zoom.
+  const zoom=.94,lens=1/zoom;
+  trip.begin(0,{target:zero,x:.5,y:.47,dist:30,lens},eye,1500*lens,w,h,zoom,.001);
+  assert.ok(Math.abs(trip.frame(w,h,zero,zero).skyFocal-skyFocal(w,h,zoom)*lens)<1e-6);
+}
 {
   const trip=cosmicZoom();
   trip.begin(0,{target:zero,x:.5,y:.5,dist:30},new PerspectiveCamera(),1500,1280,780,1,.001);

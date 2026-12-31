@@ -1,7 +1,7 @@
 import {skyVS,skyFS,starsVS,starsFS} from '../shaders/sky.mjs';
 import * as T from 'three';
-import {AU_KM} from '../astronomy/orbits.mjs';
-import {bodies,diameterScale} from '../astronomy/bodies.mjs';
+import {AU,AU_KM} from '../astronomy/orbits.mjs';
+import {bodies} from '../astronomy/bodies.mjs';
 import {galacticFrame} from '../astronomy/frames.mjs';
 
 // NASA SVS Deep Star Maps 2020. The six WebP faces and the point catalogue
@@ -94,7 +94,7 @@ export function backdrop(scene,textures,dpr) {
     skyFromWorld:{value:new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(starFrame.clone().invert()))},
     extent:{value:new T.Vector2()},shift:{value:new T.Vector2()},exposure:{value:.88},
     solarCenter:{value:new T.Vector2()},solarAngle:{value:.01},sunWeight:{value:0},
-    uncovered:{value:1},pixelAngle:{value:.001}
+    uncovered:{value:1},pixelAngle:{value:.001},flightGlow:{value:0}
   };
   textures.link(u);
   const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -145,17 +145,30 @@ export function backdrop(scene,textures,dpr) {
     u.shift.value.set((.5-pose.x)*w/f,(pose.y-.5)*h/f);
     u.exposure.value=(.865-(.27+.475*pose.solarCloseup)*pose.isolation)*weight;
     u.pixelAngle.value=1/(f*dpr.value);
+    u.flightGlow.value=pose.passLight?1:0;
     if(sunPosition){
       // In flight the disk is live 3D geometry. Keep the inspection sky's
       // distant glare behind it, even when the Sun falls below one pixel.
       sun.subVectors(sunPosition,camera.position);
-      const distance=sun.length(),radius=bodies[0].km*diameterScale/distance;
+      const distance=sun.length(),radius=planets[0].rad/distance;
       light.copy(sun).transformDirection(camera.matrixWorldInverse);
       u.sunWeight.value=light.z<-.001?1-T.MathUtils.smoothstep(f*radius,6,24):0;
+      if(pose.departure)u.sunWeight.value*=1-T.MathUtils.smoothstep(u.flightGlow.value?distance/AU:pose.span,5,38);
       if(u.sunWeight.value){
         u.solarCenter.value.set(light.x,light.y).multiplyScalar(-1/light.z);
         u.solarAngle.value=radius;
         occultation(planets,camera,radius,f,distance);
+        if(u.flightGlow.value){
+          // The exposure trails the visible disk as it clears the limb.
+          const dx=Math.abs(u.solarCenter.value.x-u.shift.value.x)-w/(2*f);
+          const dy=Math.abs(u.solarCenter.value.y-u.shift.value.y)-h/(2*f);
+          const influence=1-T.MathUtils.smoothstep(Math.max(dx,dy),-.12,.23);
+          u.exposure.value*=1-.34*influence*u.uncovered.value*u.sunWeight.value;
+        }
+        if(pose.departure&&u.uncovered.value>0){
+          disk.set(pose.x*w+f*u.solarCenter.value.x,pose.y*h-f*u.solarCenter.value.y,f*radius);
+          pose.sunDisk=disk;
+        }
       }
       return 0;
     }

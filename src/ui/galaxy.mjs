@@ -3,6 +3,7 @@ import {cmbInterface} from './cmb.mjs';
 import {LY,R0,solarDiameter,stages,lastStop} from '../core/cosmic-zoom.mjs';
 import {milestones,localGroup} from '../astronomy/local-group.mjs';
 import {AU,AU_KM} from '../astronomy/orbits.mjs';
+import {solarBodies} from '../astronomy/bodies.mjs';
 const $=id=>document.getElementById(id);
 const {smoothstep}=MathUtils;
 const ly=d=>d.toFixed(d<10?2:1)+' 光年';
@@ -10,6 +11,12 @@ const farDistance=d=>d>=1e8?+(d/1e8).toFixed(2)+' 亿光年':(d/10000).toFixed(d
 const updateText=(node,s)=>{if(node.textContent!==s)node.textContent=s};
 const number=n=>(+n.toPrecision(3)).toLocaleString('en-US',{maximumFractionDigits:5});
 const solarCount=n=>n>=1e12?number(n/1e12)+' 万亿':n>=1e8?number(n/1e8)+' 亿':n>=1e4?number(n/1e4)+' 万':number(n);
+function directionOf(body,w,h){
+  const dx=body.screen.x/w-.5,dy=body.screen.y/h-.5;
+  const horizontal=dx<-.10?'左':dx>.10?'右':'';
+  const vertical=dy<-.12?'上':dy>.12?'下':'';
+  return horizontal||vertical?'画面'+horizontal+vertical+'方':'画面中央';
+}
 function groupRuler(pins){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.id='groupRuler';svg.setAttribute('aria-hidden','true');
@@ -124,7 +131,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
   }
   function update(pose,w,h,moon){
     const {mapLevel:level,camera}=pose;
-    const span=pose.span*(zoom.current.free?.ratio??1);
+    const span=pose.flybyTime!==undefined&&level<1?pose.dist*Math.min(w,h)/(pose.f*AU):
+      pose.span*(zoom.current.free?.ratio??1);
     const nearCore=pose.coreDistance<3200||zoom.current.free?.core&&pose.coreDistance<38000,close=pose.coreRadii<3200;
     const stage=nearCore?6:pose.stage===3&&!zoom.current.free&&level>3.02?4:pose.stage;
     const target=pose.galaxyTarget&&[...model.companions,...model.landmarks].find(item=>item.id===pose.galaxyTarget);
@@ -132,7 +140,13 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const passage=stage===4&&pose.environmentSpan>260*LY;
     const between=level>8.12&&stage===8;
     const remoteWeb=stage===11&&pose.fieldMpc>850;
-    const titleKey=remoteWeb?'remoteWeb':detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage;
+    const passing=pose.flyby?.group.visible&&pose.flyby.depth>pose.flyby.rad?pose.flyby:null;
+    const landmark=passing??pose.landmark;
+    const polar=zoom.current.departure?.polar;
+    const abovePole=polar&&stage===0&&span<.0001&&(pose.flybyTime??0)<8&&!zoom.current.free;
+    const lunar=pose.flybyTime!==undefined?pose.flybyTime>9.6&&stage===0:
+      pose.departure===3&&stage===0&&(pose.lunarDeparture?pose.dist>pose.lunarDeparture:span>.0013);
+    const titleKey=landmark?'pass-'+landmark.en:abovePole?'antarctica':lunar?'earthMoon':remoteWeb?'remoteWeb':detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage;
     const measuring=zoom.current.measuring===true;
     cmb.update(pose.fieldMpc,measuring);
     proximaPoint=null;
@@ -147,6 +161,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     if(titleKey!==last){
       last=titleKey;
       const solar=zoom.current.source===0;
+      const origin=zoom.current.departure&&solarBodies[zoom.current.source];
       const [,name,description]=detail?[detail.id,detail.name,'距太阳约 '+farDistance(detail.distance)+' · 三维重建示意']:
         close?['blackhole','人马座 A*','银心黑洞 · 吸积盘艺术模拟']:
         nearCore?['nucleus','银河系中心','核星团 · 恒星分布示意']:
@@ -154,16 +169,19 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         passage?['nearby','星际空间','远处恒星的位置和亮度为模拟示意']:
         remoteWeb?['web','宇宙网','远方的丝状结构为模拟']:
         between?['between','星系际空间','穿过邻近星系群 · 距离从太阳量起']:
-        stage===0&&solar?['sun','太阳','直径约 139 万公里 · 日心距离与天体同一比例']:stages[stage];
-      title.firstElementChild.textContent=name;
+        stage===0&&solar?['sun','太阳','直径约 139 万公里 · 日心距离与天体同一比例']:
+        stage===0&&origin?[origin.en.toLowerCase(),origin.name,'天体直径与轨道使用同一比例']:stages[stage];
+      title.firstElementChild.textContent=landmark?landmark.name:abovePole?'南极大陆':lunar?'地月系':name;
       title.lastElementChild.textContent=description;
       dock.dataset.stage=detail||nearCore?titleKey:stage===0&&solar?'sun':stages[stage][0];
-      buttons[0].setAttribute('aria-label',solar?'太阳':'地球');
-      buttons[0].firstElementChild.textContent=solar?'太阳':'地球';
+      const startName=solar?'太阳':polar?'南极大陆':origin?.name??'地球';
+      buttons[0].setAttribute('aria-label',startName);
+      buttons[0].firstElementChild.textContent=startName;
       for(const [i,button] of buttons.entries())button.setAttribute('aria-current',String(i===stage));
     }
     const unavailable=stage===lastStop?model.horizon.failed:stage>=5&&model.unavailable||stage>=7&&model.fieldMissing||stage>=10&&model.webMissing;
-    title.lastElementChild.hidden=stage!==lastStop&&!remoteWeb&&!measuring&&!unavailable;
+    title.lastElementChild.hidden=!!passing||!landmark&&stage!==lastStop&&!remoteWeb&&!measuring&&!unavailable;
+    if(landmark)updateText(title.lastElementChild,directionOf(landmark,w,h));
     if(unavailable)updateText(title.lastElementChild,model.horizon.failed&&stage===lastStop?'微波背景观测图暂时不可用':model.webMissing?'宇宙网数据暂时不可用，请刷新页面':model.fieldMissing?'河外星系数据暂时不可用':'银河分布图加载失败，请刷新页面');
     rail.style.setProperty('--step',Math.min(100,(nearCore?6:pose.level)*100/lastStop)+'%');
     const verb=zoom.playing?'暂停镜头':pose.level>=lastStop?'重新播放':nearCore?'返回银河系':'继续拉远';
@@ -201,6 +219,10 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       return;
     }
     const core=project(0,0,-R0),sunPoint=project();
+    // Keep the two leaders apart as Centauri passes close to the Sun.
+    const triplePos=stage===4&&model.names.get(0)?.pos;
+    const triplePoint=triplePos&&project(triplePos.x,triplePos.y,triplePos.z);
+    const pair=sunPoint&&triplePoint&&Math.hypot(sunPoint[0]-triplePoint[0],sunPoint[1]-triplePoint[1])<(tiny?38:72);
     const group=smoothstep(level,7.44,7.82);
     const home=1-smoothstep(level,8.02,8.17);
     drawRuler(project,measuring&&state.orbits?group*(1-smoothstep(level,8,8.09)):0);
@@ -215,7 +237,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       const width=arm?90:kind==='external'||kind==='milestone'?tiny?84:110:sub&&sun?tiny?104:138:tiny?75:91;
       const height=sub.includes('\n')?52:sub?tiny?33:37:21;
       const reach=kind==='external'?Math.max(tiny?17:28,radius*.86+9):sun?tiny?22:35:arm?0:kind==='nucleus'?tiny?26:52:(tiny?14:26)+radius;
-      const drop=id==='lmc'&&w<h?-1:sun&&core&&distance>27000?y<core[1]?-1:1:y<h*.5?-1:1;
+      let drop=id==='lmc'&&w<h?-1:sun&&core&&distance>27000?y<core[1]?-1:1:y<h*.5?-1:1;
+      if(pair&&(sun||id==='star0'))drop=(sun?1:-1)*(sunPoint[1]<triplePoint[1]?-1:1);
       const choices=arm?[[0,0]]:[[side,drop],[-side,drop],[side,-drop],[-side,-drop],[side,0],[-side,0]];
       if(kind==='external')choices.push([0,drop],[0,-drop]);
       for(const [sign,direction] of choices){
@@ -236,8 +259,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
           if(id==='star0'||id==='core'){
             const button=document.createElement('button');
             button.className='caption';
-            button.setAttribute('aria-label',id==='core'?'银心 · 靠近黑洞':'三体系统 · 进入模拟');
-            button.title=id==='core'?'靠近人马座 A*':'靠近三体系统，查看三颗恒星';
+            button.setAttribute('aria-label',id==='core'?'银心 · 靠近黑洞':'三体 · 进入模拟');
+            button.title=id==='core'?'靠近人马座 A*':'靠近三体，查看三颗恒星';
             button.innerHTML='<span></span><small></small>';
             button.onclick=id==='core'?visitCore:visitProxima;
             pin.lastElementChild.replaceWith(button);
@@ -270,7 +293,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const location=measuring&&full>.46?(tiny&&local<.55?'猎户座旋臂\n':'')+'距银心约 2.66 万光年':'';
     const left=core&&sunPoint&&sunPoint[0]<core[0]&&distance>27000&&!(w<h&&local>.3);
     if(zoom.current.source===3&&state.uniformTrip&&moon.onScreen&&span<.055)
-      label('moon',[moon.screen.x,moon.screen.y],'月球','',smoothstep(span,.002,.006)*(1-smoothstep(span,.019,.055)),'milestone');
+      label('moon',[moon.screen.x,moon.screen.y],'月球','',smoothstep(span,.00038,.0016)*(1-smoothstep(span,.019,.055)),'milestone');
     label('sun',pose.sunCovered?null:sunPoint,'太阳',location,smoothstep(span,213,620)*pose.sunMarkerWeight,'solarMark',left?-1:1);
     if(core&&pose.galaxyLabelWeight>0){
       // Keep the caption and its short leader outside the resolved disc.
@@ -348,14 +371,14 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     if((nearby>0||triple>0)&&sunPoint)for(const [i,name] of model.names){
       if(i!==0&&!nearby)continue;
       const {x,y,z}=name.pos;
-      const pt=project(x,y,z);
+      const pt=i===0&&triplePos?triplePoint:project(x,y,z);
       if(!pt)continue;
       // Let a foreground star clear the edge before identifying it.
       // The optional distance is always relative to the Sun.
       const range=name.pos.length(),depth=pt[2]/sunPoint[2];
       const pass=smoothstep(pt[2]/range,tiny?.34:.18,tiny?.62:.42)*(1-smoothstep(depth,.55,.77));
       const alpha=Math.max(i===0?triple:0,.9*pass,nearby*smoothstep(distance,range*.7,range*1.8));
-      const clearance=(tiny?12:18)*(1-smoothstep(depth,.23,.68));
+      const clearance=i===0&&pair&&tiny?22:(tiny?12:18)*(1-smoothstep(depth,.23,.68));
       if(i===0&&alpha>.2)proximaPoint=pt;
       const distanceLabel=i===0?'比邻星 '+ly(range):ly(range);
       label('star'+i,pt,name.name,distanceLabel,alpha,'neighbour',x<0||i===0&&triple>0?-1:1,clearance);
