@@ -2,7 +2,7 @@ import * as T from 'three';
 import {AU,AU_KM,RAD} from '../astronomy/orbits.mjs';
 import {galacticFrame} from '../astronomy/frames.mjs';
 import {localGroup} from '../astronomy/local-group.mjs';
-import {virgoCentre} from '../astronomy/galaxy-field.mjs';
+import {needleCentre,virgoCentre} from '../astronomy/galaxy-field.mjs';
 import {mpcLy,basinFocus,webFocus} from '../astronomy/cosmic-web.mjs';
 import {bodies} from '../astronomy/bodies.mjs';
 import {skyFocal} from './sky.mjs';
@@ -14,8 +14,7 @@ const {lerp,smoothstep,clamp}=T.MathUtils;
 export const LY=299792.458*31557600/AU_KM;
 export const solarDiameter=2*bodies[0].km/AU_KM;
 const m31=localGroup[0].pos;
-// Look perpendicular to the Sun–M31 baseline at the widest waypoint,
-// putting both endpoints in the same focal plane.
+// Frame the local neighbourhood relative to the Sun–M31 baseline.
 const right=m31.clone().normalize().negate();
 const back=new T.Vector3(0,1,0).projectOnPlane(right).normalize();
 const up=new T.Vector3().crossVectors(back,right);
@@ -24,16 +23,56 @@ const broadside=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBas
 // to frame Andromeda, so the transition can start at exactly this pose.
 const discView=new T.Quaternion().setFromEuler(new T.Euler(-.665,1.706,-.22,'YXZ'));
 const discAngles=new T.Euler().setFromQuaternion(broadside.clone().invert().multiply(discView),'YXZ');
-// Eye positions in millions of light years, measured along the three
-// Local Group view axes. Pass M81/M82, M101, M51, NGC 4565, then the Virgo
-// subgroups. The galaxies never move to fit the camera.
-const crossing=new T.CatmullRomCurve3([
-  [-1.24,0,3.1],[-1.65,-.45,6.1],[-4.86,-3.19,10.53],[-4.26,-.24,16.1],
-  [-2.63,3.80,22.2],[.51,3.01,27.28],[5.96,2.47,32.22],[14.99,-2.04,35.74],
+// Ease to the neighbourhood heading by the time the disc is framed.
+// The Local Group uses this same heading for the full withdrawal.
+const virgoTurn=.50;
+function discHeading(angles,seconds,portrait){
+  const arc=portrait?smoothstep(85,82.5,100)*smoothstep(seconds,82.5,85):
+    smoothstep(85,77,100)*(rampArea(seconds-77,2)-rampArea(seconds-83,2))/6;
+  const bearing=(portrait?1.15:discAngles.y)*(1-arc);
+  const tilt=portrait?-.06*(1-smoothstep(seconds,76,87)):
+    lerp(discAngles.x,.71,smoothstep(seconds,77,85));
+  const roll=portrait?1.49:lerp(discAngles.z,.235,arc);
+  return angles.set(tilt,bearing,roll,'YXZ');
+}
+// Eye positions in millions of light years along the Local Group axes.
+const trackPoint=([x,y,z])=>right.clone().multiplyScalar(x).addScaledVector(up,y).addScaledVector(back,z).multiplyScalar(1e6);
+// The dedicated ?explore=needle close-up has its own camera track.
+const needleTrack=new T.CatmullRomCurve3([
+  [5.96,2.47,32.22],[14.99,-2.04,35.74],
   [21.36,-2.52,39.38],[28.22,-3.71,41.16],[31.8,-5.19,44.36],[35.27,-6.13,48.55],
   [38.45,-5.92,51.85],[41.58,-5.53,55.4],[44.41,-5.25,58.53],[47,-5,61.2]
-].map(([x,y,z])=>right.clone().multiplyScalar(x).addScaledVector(up,y).addScaledVector(back,z).multiplyScalar(1e6)));
-const axisZ=new T.Vector3(0,0,1);
+].map(trackPoint));
+// Rigidly reorient the eye path about NGC 4565. The closest approach
+// (t=.4671) is along the apparent major axis, and at t=.49 the eye is
+// about one degree below the disc. The view orientation does not turn.
+const needlePass=new T.Quaternion(.00106718,-.36727918,.31543887,.87498753).normalize();
+function needleFlyby(t,eye,turn){
+  needleTrack.getPoint((15*t-6)/9,eye);
+  const skim=1-smoothstep(t,.50,.595);
+  if(skim>0)eye.sub(needleCentre).applyQuaternion(turn.identity().slerp(needlePass,skim)).add(needleCentre);
+  return eye;
+}
+// A single line between the two map views. Ramp up the logarithmic
+// zoom over six seconds, then ease into the Virgo overview.
+function retreat(seconds,start,end,eye,finish,shot,plane){
+  eye.copy(m31).multiplyScalar(groupPivot(shot,start)).addScaledVector(shot.back,start);
+  finish.copy(virgoCentre).addScaledVector(shot.exit,end);
+  // Freeze the boundary at departure. Stars already behind the eye
+  // belong to the faint background for the entire trip.
+  plane.normal.subVectors(finish,eye).normalize();
+  plane.constant=-plane.normal.dot(eye);
+  const depth=start+finish.dot(shot.back)-eye.dot(shot.back);
+  const t=clamp(seconds-journey[8][0],0,29);
+  const progress=(rampArea(t,6)-.78*rampArea(t-12,14))/(rampArea(29,6)-.78*rampArea(17,14));
+  const ratio=(depth-start)/start;
+  const u=Math.expm1(Math.log1p(ratio)*progress)/ratio;
+  eye.lerp(finish,u);
+  // Change heading just once in proportion to the apparent zoom.
+  const angle=u*depth/lerp(start,depth,u);
+  return angle+.16*angle*(1-angle);
+}
+const axisX=new T.Vector3(1,0,0),axisZ=new T.Vector3(0,0,1);
 const galacticNorth=new T.Vector3(0,1,0).applyQuaternion(galacticFrame);
 // SDSS stellar thin-disc scale height and length (Jurić et al. 2008).
 // These set the scale for replacing the Sun's sky with the 3D disc, not
@@ -84,9 +123,28 @@ const upper=lastStop+.35;
 // One stop covers less log distance here than on the approach to Orion.
 const journey=[
   [0,0,.048],[18,1,.07],[22,2,.095],[35,3,.075],[43,4,.052],
-  [66,5,.048],[77,6,.117],[85,7,.106],[100,8,.052],[120,8.75,.030],[129,9,.044],
-  [151,10,.055],[169,11,.042],[199,12,0]
+  [66,5,.048],[77,6,.117],[85,7,.106],[92,8,.052],[112,8.75,.030],[121,9,.044],
+  [143,10,.055],[161,11,.042],[191,12,0]
 ];
+// Camera-space baseline at the local stop, before the pivot leaves the disc.
+const localPan=smoothstep(7,6.85,7.63);
+function groupShot(portrait){
+  const angles=discHeading(new T.Euler(),journey[7][0],portrait);
+  const q=new T.Quaternion().setFromEuler(angles).premultiply(broadside);
+  const back=axisZ.clone().applyQuaternion(q);
+  const from=m31.clone().add(new T.Vector3(0,0,R0)).applyQuaternion(q.clone().invert());
+  const delta=new T.Quaternion().setFromUnitVectors(back,virgoCentre.clone().normalize());
+  const bend=Math.acos(clamp(delta.w,-1,1))*2;
+  const finish=q.clone().premultiply(new T.Quaternion().slerp(delta,Math.min(1,virgoTurn/bend)));
+  const z=m31.dot(back);
+  return {q,back,from,z,flat:Math.sqrt(m31.lengthSq()-z*z),finish,exit:axisZ.clone().applyQuaternion(finish)};
+}
+// Equal screen offsets even though M31 lies farther along the sightline.
+// Project each endpoint and the ruler ticks at their own depths.
+function groupPivot(shot,dist){
+  return .5*(1+shot.z/(dist+Math.hypot(dist,shot.z)));
+}
+const localWide=groupShot(false),localTall=groupShot(true);
 // Ease down to 40% through the Sun, Centauri and the nearby catalogue.
 // Integrating smoothstep keeps the same camera path on playback, seek
 // and resume. By Orion the original speed is restored, 18 seconds later.
@@ -96,12 +154,21 @@ function rampArea(time,length){
   const u=time/length;
   return length*u**3*(1-u/2);
 }
-function pathTime(seconds){
-  return seconds-.6*(rampArea(seconds-31,4)-rampArea(seconds-60,6));
+// Spend the eight seconds saved at the Local Group in the populated
+// part of the crossing. Integrating the speed leaves the first nine
+// seconds, the last seven seconds and the separate Needle pass intact.
+const previewDuration=journey.at(-1)[0]+18;
+const crossingExtra=8;
+export const tourDuration=previewDuration+crossingExtra;
+const virgoArrival=8.81;
+function pathTime(seconds,preview){
+  const time=seconds-.6*(rampArea(seconds-31,4)-rampArea(seconds-60,6));
+  if(preview)return time;
+  const t=time-journey[8][0]-9;
+  return time-crossingExtra*(rampArea(t,4)-rampArea(t-17,4))/17;
 }
-export const tourDuration=journey.at(-1)[0]+18;
-function levelAt(seconds){
-  const time=pathTime(seconds);
+function levelAt(seconds,preview){
+  const time=pathTime(seconds,preview);
   for(let j=1;j<journey.length;j++){
     const [t1,b,v1]=journey[j];
     if(time>t1)continue;
@@ -110,11 +177,11 @@ function levelAt(seconds){
   }
   return lastStop;
 }
-function timeAt(level){
-  let low=0,high=tourDuration;
+function timeAt(level,preview){
+  let low=0,high=preview?previewDuration:tourDuration;
   for(let k=0;k<28;k++){
     const mid=(low+high)/2;
-    if(levelAt(mid)<=level)low=mid;else high=mid;
+    if(levelAt(mid,preview)<=level)low=mid;else high=mid;
   }
   return low;
 }
@@ -142,7 +209,8 @@ export function logSpan(stops,level){
 export function cosmicZoom(){
   const camera=new T.PerspectiveCamera();
   const depart=solarDeparture(),landmarks=solarLandmarks(),fly=solarFlybys(beltView);
-  const tracking=new T.Vector3(),direction=new T.Vector3();
+  const tracking=new T.Vector3(),direction=new T.Vector3(),baseline=new T.Vector3();
+  const departurePlane=new T.Plane();
   const target=new T.Vector3(),arm=new T.Vector3(),angles=new T.Euler(0,0,0,'YXZ');
   const base=new T.Quaternion(),extra=new T.Quaternion();
   const north=new T.Vector3();
@@ -226,6 +294,7 @@ export function cosmicZoom(){
     dolly=false;
     guided(instant);
     playing=leaving=false;
+    delete view.needlePass;
     goal=clamp(n,view.start,upper);
     if(instant)view.level=goal;
     seeking=goal!==view.level;
@@ -236,7 +305,7 @@ export function cosmicZoom(){
     if(view.free?.core&&lastPose?.coreDistance<30000){flyTo(100000*LY);return}
     goal=view.level;playing=!(playing||seeking);seeking=leaving=false;
     if(playing){
-      guided(false);elapsed=timeAt(view.level);
+      guided(false);elapsed=timeAt(view.level,view.needlePass);
       frameInterval=1/60;delayed=0;
     }
   }
@@ -313,15 +382,16 @@ export function cosmicZoom(){
     const portrait=lastWidth<lastHeight;
     const point=member.pos.clone().multiplyScalar(LY*AU).applyQuaternion(galacticFrame);
     const lens=Math.max(lastWidth*.94,lastHeight*1.08)/Math.min(lastWidth,lastHeight);
-    // A three-quarter view of the body in its own frame. Free rotation,
-    // pointer zoom and view history use the same camera as the wider map.
-    const [inclination,roll,extent]={
-      m31:[1.15,-.31,1.70],m33:[.64,.37,2.31],lmc:[.43,.38,2.38],smc:[.25,-.36,2.38]
+    // Individual previews in the galaxy's own frame. The Needle is
+    // just off the plane so the near dust lane silhouettes the bulge.
+    const [inclination,roll,extent,outerLevel=7]={
+      m31:[1.15,-.31,1.70],m33:[.64,.37,2.31],lmc:[.43,.38,2.38],smc:[.25,-.36,2.38],
+      NGC4565:[92*RAD,-.14,3.5,8.5]
     }[member.id];
     const q=galacticFrame.clone().multiply(member.rotation)
       .multiply(new T.Quaternion().setFromEuler(new T.Euler(Math.PI+inclination,0,roll+(portrait?1.57:0),'XYZ')));
     view.free={q:q.toArray(),point:point.toArray(),x:.5,y:.48,u:.5,v:.48,
-      lens,sky:lens,ratio:1,deep:true,galaxy:member.id,outerLevel:7};
+      lens,sky:lens,ratio:1,deep:true,galaxy:member.id,outerLevel};
     goal=view.level=levelFor(Math.log(extent*member.radius*LY*(portrait?1.13:1)));
   }
   function focusIce({point,ice,iceIndex}){
@@ -444,10 +514,11 @@ export function cosmicZoom(){
       if(view.departure?.route&&elapsed<22){
         travelTime=flybyStep(view.departure,elapsed,travelTime);
       }else if(view.departure&&elapsed<22)travelTime=landmarks.tick(travelTime,lastPose);
-      elapsed=Math.min(tourDuration,elapsed+travelTime);
-      if(tourDuration-elapsed<1e-6)elapsed=tourDuration;
-      view.level=goal=levelAt(elapsed);
-      if(elapsed>=tourDuration)playing=false;
+      const duration=view.needlePass?previewDuration:tourDuration;
+      elapsed=Math.min(duration,elapsed+travelTime);
+      if(duration-elapsed<1e-6)elapsed=duration;
+      view.level=goal=levelAt(elapsed,view.needlePass);
+      if(elapsed>=duration)playing=false;
     }else if(!seeking&&view.level!==goal){
       // The same logarithmic response as local inspection, independent of
       // waypoint spacing. In particular the two belts are very close in
@@ -479,8 +550,8 @@ export function cosmicZoom(){
     const q=camera.quaternion,compact=w<700&&h>500;
     const portrait=aspect<1,neighbours=smoothstep(n,6,7);
     const group=smoothstep(n,7,8);
-    const crossingTime=clamp(n-8,0,1);
-    const pan=smoothstep(n,6.85,7.63)*(1-smoothstep(n,7.72,8));
+    const needle=v.needlePass&&n>=8.425&&n<9;
+    const pan=localPan*smoothstep(n,6.70,7)*(1-group);
     const shortPhone=portrait?1-smoothstep(h,575,750):0;
     stops=scaleStops(w,h,v);
     const full=Math.exp(stops[6]),span=Math.exp(scaleAt(n));
@@ -488,9 +559,12 @@ export function cosmicZoom(){
     const field=lerp(wide,portrait?.78-.09*shortPhone:Math.min(.93,.79*aspect),neighbours);
     const passage=smoothstep(n,2.07,3)*(1-smoothstep(n,4.29,4.79));
     // Leave room below the horizontal disc for the Magellanic Clouds.
-    const mapLens=Math.max(w*.87,h*1.09)*field*(1-.40*pan-(portrait?.14:.43)*neighbours*(1-group));
-    const open=smoothstep(crossingTime,0,.17)*(1-smoothstep(crossingTime,.74,.99));
-    const lens=lerp(lerp(mapLens,Math.max(.62*w,.72*h),open),Math.max(w*.71,h*.81),passage);
+    const mapLens=Math.max(w*.87,h*1.09)*field;
+    const localLens=mapLens*(1-.40*localPan-(portrait?.14:.43));
+    const framing=n<=7?mapLens*(1-.40*pan-(portrait?.14:.43)*neighbours):
+      needle?lerp(Math.max(.62*w,.72*h),mapLens,smoothstep(n,8.74,8.99)):
+      lerp(localLens,mapLens,group);
+    const lens=lerp(framing,Math.max(w*.71,h*.81),passage);
     const invF=lerp(size/lerp(Math.min(w/226,h*1.16)*380,lens,local),v.invF,entry);
     // Keep the eye just inside Proxima's distance at the Oort waypoint
     // on wide and portrait screens, then recover the original lens.
@@ -500,7 +574,11 @@ export function cosmicZoom(){
     // Make one smooth approach to Centauri from the actual entry pose.
     // Use seconds here since the short Kuiper segment runs through a full
     // level in four seconds. Keep identical poses on pause, seek and replay.
-    const seconds=pathTime(playing?elapsed:timeAt(n));
+    const seconds=pathTime(playing?elapsed:timeAt(n,v.needlePass),v.needlePass);
+    const shot=portrait?localTall:localWide;
+    const straight=n>=8&&n<9&&!needle;
+    const turn=n>6.96?retreat(n>=9?journey[10][0]:seconds,Math.exp(stops[8])*mapLens/(size*LY),
+      Math.exp(stops[9])*mapLens/(size*LY),tracking,baseline,shot,departurePlane):0;
     q.copy(nearView);
     if(n<3&&!v.departure){
       // Choose the horizon once from a fixed pose, not from the changing
@@ -533,12 +611,15 @@ export function cosmicZoom(){
     // the reveal and arc around the Sun–M31 baseline as the field widens.
     if(seconds>44){
       const rise=smoothstep(seconds,44,portrait?76:71);
-      const arc=smoothstep(seconds,portrait?82.5:77,100);
-      const bearing=(portrait?1.19:discAngles.y)*(1-arc)+.50*smoothstep(crossingTime,.06,.68);
-      const tilt=portrait?-.06*(1-smoothstep(seconds,76,87)):
-        lerp(discAngles.x,.71,smoothstep(seconds,77,85))*(1-smoothstep(seconds,89,102));
-      const roll=portrait?1.49:lerp(discAngles.z,.235,arc);
-      base.setFromEuler(angles.set(tilt-.12*smoothstep(n,9,11.5),bearing,roll)).premultiply(broadside).premultiply(galacticFrame);
+      if(n<7)base.setFromEuler(discHeading(angles,seconds,portrait)).premultiply(broadside);
+      else if(v.needlePass&&n>=8.425){
+        const yaw=virgoTurn*smoothstep(n-8,.06,.68);
+        base.setFromEuler(angles.set(-.12*smoothstep(n,9,11.5),yaw,portrait?1.49:.235)).premultiply(broadside);
+      }else{
+        base.copy(shot.q).slerp(shot.finish,turn);
+        if(n>9)base.multiply(extra.setFromAxisAngle(axisX,-.12*smoothstep(n,9,11.5)));
+      }
+      base.premultiply(galacticFrame);
       q.slerp(base,rise);
     }
     // Start after the close pass and clear the field before acceleration.
@@ -576,13 +657,30 @@ export function cosmicZoom(){
     // observer, the marker and all stars move in one common reference frame.
     const toCentre=smoothstep(span/LY,22000,full*.95/LY);
     arm.set(0,0,-R0*toCentre);
-    if(group>0)arm.multiplyScalar(1-group).addScaledVector(m31,.5*group*Math.min(1,span/Math.exp(stops[8]))*(1-.10*pan));
-    if(crossingTime>0){
-      const t=crossingTime;
-      crossing.getPoint(t,tracking);
+    if(straight||needle){
+      if(needle)needleFlyby(n-8,tracking,extra);
       direction.set(0,0,1).applyQuaternion(q).applyQuaternion(extra.copy(galacticFrame).invert());
-      tracking.addScaledVector(direction,-dist/(LY*AU));
-      arm.lerp(tracking,smoothstep(t,0,.074)).lerp(virgoCentre,smoothstep(t,.80,1));
+      arm.copy(tracking).addScaledVector(direction,-dist/(LY*AU));
+      if(needle)arm.lerp(virgoCentre,smoothstep(n,8.80,9));
+    }else if(group>0&&group<1){
+      // Ease the apparent separation of the Milky Way and Andromeda.
+      // Solve the perspective projection for the distance to the near
+      // member and the pivot fraction along the line between them.
+      arm.multiplyScalar(1-group);
+      const from=shot.from;
+      const localSize=localLens*Math.hypot(from.x,from.y)/(localLens*Math.exp(stops[7])/(size*LY)-from.z);
+      const depth8=mapLens*Math.exp(stops[8])/(size*LY);
+      const near=group*mapLens*shot.flat/(depth8+Math.hypot(depth8,shot.z));
+      const far=near+(1-group)*localSize;
+      baseline.subVectors(m31,arm).applyQuaternion(galacticFrame).applyQuaternion(extra.copy(q).invert());
+      const projected=f*Math.hypot(baseline.x,baseline.y);
+      const depth=(projected+far*baseline.z)/(near+far);
+      direction.set(0,0,1).applyQuaternion(q).applyQuaternion(extra.copy(galacticFrame).invert());
+      const fraction=clamp(near*depth/Math.max(1,projected),0,.5);
+      // The pivot moves in depth as well as sideways along this line.
+      arm.lerp(m31,fraction).addScaledVector(direction,depth-fraction*baseline.z-dist/(LY*AU));
+    }else if(n>=9){
+      arm.copy(virgoCentre);
       // Move the pivot only once the field is wide enough. Every galaxy
       // keeps the same heliocentric position on either side of Virgo.
       if(n>9){
@@ -659,7 +757,7 @@ export function cosmicZoom(){
     camera.updateMatrixWorld(true);
     const icy=s?.ice&&dist<here*AU*.8;
     lastPose={camera,f,level:n,span,environmentSpan,x,y,dist,mapDist:dist,lens:1,target,isolation,solarCloseup:v.source===0?isolation:0,pitch,
-      mapLevel,fieldMpc,surveyWeight,galaxyTarget:weight>.5?s?.galaxy:null,
+        mapLevel,fieldMpc,surveyWeight,departurePlane,needlePass:needle,galaxyTarget:weight>.5?s?.galaxy:null,
       departure:v.departure&&n<2.52?v.source:null,
       passLight:!!flight,flyby:s?null:flight?.flyby,flybyTime:s?undefined:flight?.time,incoming:s?null:flight?.incoming,
       flybyChapter:s?null:flight?.chapter,
@@ -676,9 +774,9 @@ export function cosmicZoom(){
       planetTransition:isolation>0,skyFocal:skyLens,skyWeight:solarSkyWeight(heightLy,inPlaneLy),
       catalogueWeight:1-smoothstep(Math.log(distanceLy),Math.log(1.8),Math.log(620)),
       paths:1-smoothstep(span,151,535),belt:smoothstep(span,59,127)*(1-smoothstep(span,164,630))*Math.min(1,174/span),
-      stage:icy||s?.skyOnly?3:n<.56&&v.source>=0?0:n<1.52?1:n<2.49&&span<960?2:n<3.51?3:n<4.8?4:n<5.51?5:n<localStart?6:mapLevel<7.6?7:mapLevel<8.60?8:9};
+      stage:icy||s?.skyOnly?3:n<.56&&v.source>=0?0:n<1.52?1:n<2.49&&span<960?2:n<3.51?3:n<4.8?4:n<5.51?5:n<localStart?6:mapLevel<7.6?7:mapLevel<virgoArrival?8:9};
     if(lastPose.flybyChapter&&n<1)lastPose.stage=lastPose.flybyChapter==='outbound'?1:0;
-    if(s?.galaxy&&weight>.5)lastPose.stage=mapLevel<7.6?7:mapLevel<8.60?8:9;
+    if(s?.galaxy&&weight>.5)lastPose.stage=mapLevel<7.6?7:mapLevel<virgoArrival?8:9;
     if(mapLevel>8.9&&(fieldMpc>18||surveyWeight>.1))lastPose.stage=fieldMpc<275?10:fieldMpc<5000?11:12;
     // The Sun is the only locator once the planets contract into a
     // cluster. Keep this choice on pause and on manual camera takeover.

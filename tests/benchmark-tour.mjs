@@ -147,7 +147,7 @@ try{
   if(end===lastStop){
     assert.ok(rows.some(f=>f.level>11.4&&f.level<11.6&&f.instances>20000),'Missing distant web');
     assert.ok(rows.some(f=>f.level>11.94&&f.instances<1000),'Web should fade before the horizon');
-    assert.ok(await p.isVisible('#tripTitle small'));
+    assert.ok(await p.isHidden('#tripTitle small'));
     assert.equal(await p.innerText('#tripTitle strong'),'可观测宇宙');
   }
   if(passage){

@@ -111,7 +111,10 @@
     <button id="galactic" aria-pressed="false" title="跟随太阳系沿银河系前进 (G)"><svg><use href="#spiral"/></svg><span>银河视角</span></button>
     <button id="heliocentric" aria-pressed="true" title="以太阳为中心查看行星轨道 (G)"><svg><use href="#orbit"/></svg><span>日心视角</span></button>
   </div>
-  <div id="tripTitle" hidden><strong></strong><small></small></div>
+  <div id="tripTitle" hidden>
+    <div><strong></strong><span id="tripWidth" hidden><b></b> <span></span></span></div>
+    <small role="status" hidden></small>
+  </div>
   <nav aria-label="画面设置">
     <button id="cosmos" data-mode="cosmos" aria-label="宇宙模式" aria-pressed="false" title="宇宙模式 · 从上海出发"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4"/><ellipse cx="12" cy="12" rx="11.2" ry="3.7" transform="rotate(-34 12 12)"/><circle cx="6" cy="14" r="1.45" fill="currentColor"/></svg><span>宇宙模式</span></button>
     <button id="orbits" aria-label="轨迹" title="显示或隐藏轨迹 (O)" aria-pressed="true"><svg><use href="#orbit"/></svg><span>轨迹</span></button>

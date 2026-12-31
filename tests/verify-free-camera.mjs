@@ -46,7 +46,8 @@ for(const [w,h] of [[1536,864],[390,844]]){
       assert.ok(angle*fps<3.5&&Math.abs(delta.z)<.00001,'The nearby pan sped up or rolled');
     }
     if(i>95*fps)roll+=2*Math.atan2(Math.abs(delta.z),Math.abs(delta.w))*180/Math.PI;
-    if(i>118*fps&&i<=147*fps)crossing+=angle;
+    if(i>103*fps&&i<=110*fps)assert.ok(angle<.00001,'The local camera must hold its orientation');
+    if(i>110*fps&&i<=147*fps)crossing+=angle;
     if(i>147*fps)finale+=angle;
   }
   assert.ok(opening>5&&opening<16&&peak<6,'Unexpected turn during the Sun tour');

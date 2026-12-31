@@ -17,6 +17,9 @@ export const recordBytes=16;
 // Morphology in the bottom three bits. The other bits distinguish nearby
 // dwarfs and catalogues with a common distance assigned to the cluster.
 export const localDwarf=8,sharedDepth=16;
+// The NGC 4565 record in galaxy-field.bin, available to the camera before
+// the survey loads. The catalogue test checks the two centres agree.
+export const needleCentre=new Vector3(1867630.75,38737576,1525499.875);
 // The main Virgo concentration is centred on the M87 sightline. Keep
 // the individual galaxy's distance estimate separate from the group mean.
 const ra=187.706*Math.PI/180,dec=12.391*Math.PI/180;

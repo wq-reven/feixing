@@ -149,13 +149,18 @@ for(const speed of [1,.5,2]){
 
 const ratio=100000*LY/solarDiameter;
 assert.ok(Math.abs(ratio/6.8e11-1)<.001,'Sun to optical Milky Way diameter');
+const localHeading=at(7).camera.quaternion.clone();
 const fullGroup=at(8);
 const unit=LY*AU;
 const centre=localGroup[0].pos.clone().applyQuaternion(galacticFrame).multiplyScalar(unit);
 const from=origin.clone().applyMatrix4(fullGroup.camera.matrixWorldInverse);
 const to=centre.clone().applyMatrix4(fullGroup.camera.matrixWorldInverse);
-assert.ok(Math.abs(to.z-from.z)<.01*unit,'comparison endpoints should be in the same plane');
-assert.ok(Math.abs(Math.hypot(to.x-from.x,to.y-from.y)/(unit*1e5)-24.82)<.005);
+assert.ok(fullGroup.camera.quaternion.angleTo(localHeading)<1e-6);
+assert.ok(Math.abs(to.distanceTo(from)/(unit*1e5)-24.82)<.005,'The ruler spans the actual 3D separation');
+const aPin=from.clone().applyMatrix4(fullGroup.camera.projectionMatrix);
+const bPin=to.clone().applyMatrix4(fullGroup.camera.projectionMatrix);
+assert.ok(Math.abs(aPin.x+bPin.x)<1e-6&&Math.abs(aPin.y+bPin.y-.08)<1e-6,
+  'The perspective view should frame the two ends symmetrically');
 for(const n of [1.2,2.2,3.4,4.3,4.9,5.9,6.25]){
   const before=at(n).span;
   observer.wheel(10,true);
@@ -239,8 +244,14 @@ try{
     await click('#focus');await click('#exploreTab');await click('[data-mode=galaxy]');
   }else await key('KeyZ');
   await p.waitForSelector('#tripControls[data-stage=earth]');
+  await p.waitForSelector('#tripWidth');
+  const [heading,scale]=await p.locator('#tripTitle strong,#tripWidth').evaluateAll(
+    nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+  assert.ok(heading.right<scale.left&&scale.right<=width&&scale.top<heading.bottom&&scale.bottom>heading.top);
   await wait(400);
+  await p.mouse.move(24,180);
   await click('#tripPlay');await wait(240);
+  assert.ok(await p.isHidden('#tripWidth'));
   const paused=await level();await wait(340);
   assert.equal(await level(),paused);
   assert.equal(await p.innerText('#clockMode'),'此刻');
@@ -282,6 +293,7 @@ try{
   }
   await click('#tripMeasure');
   await p.waitForSelector('.tripScale');
+  assert.equal(await p.innerText('#tripTitle'),'银河系');
   assert.match(await p.innerText('#galaxyPins'),/2.66 万光年/);
   assert.match(await p.innerText('#galaxyPins'),/银心/);
   assert.doesNotMatch(await p.innerText('#galaxyPins'),/仙女座星系|三角座星系|麦哲伦星云/);
@@ -366,6 +378,7 @@ try{
     await click('#tripPlay');
     await p.waitForFunction(end=>parseFloat(document.querySelector('#tripStops').style.getPropertyValue('--step'))*end/100>=9.17,lastStop);
     assert.ok(await p.isHidden('#tripPlay')&&await p.isVisible('#tripTitle strong'));
+    assert.match(await p.innerText('#tripWidth'),/^[\d,.]+ [万亿]光年$/);
     await p.mouse.move(28,220);
     await p.waitForSelector('#tripPlay');
     await click('#tripPlay');await wait(350);
@@ -455,6 +468,12 @@ try{
   });
   await p.goto(new URL('?explore=stars',p.url()).href,{timeout:65000});
   await p.waitForSelector('#loading.done',{state:'attached'});
+  await p.waitForSelector('#tripWidth');
+  const openingWidth=await p.innerText('#tripWidth');
+  assert.match(openingWidth,/^[\d,.]+ 光年$/);
+  const unitOffset=()=>p.locator('#tripWidth').evaluate(label=>
+    label.querySelector('span').getBoundingClientRect().left-label.getBoundingClientRect().left);
+  const initialOffset=await unitOffset();
   await p.waitForFunction(()=>{
     const pins=[...document.querySelectorAll('#galaxyPins [data-pin]:not([hidden])')].map(el=>el.textContent).join(' ');
     if(!pins.includes('三体')||pins.includes('天狼星'))return false;
@@ -468,6 +487,7 @@ try{
   await shot('centauri');
   await click('#tripPlay');
   await p.waitForFunction(()=>document.querySelector('[data-pin=star8]:not([hidden])'));
+  assert.ok(Math.abs(await unitOffset()-initialOffset)<.1,'Keep the unit fixed as the field width gains digits');
   await p.mouse.move(24,180);
   const pass=await p.waitForFunction(()=>{
     const pin=document.querySelector('[data-pin=star8]:not([hidden])');
@@ -477,13 +497,15 @@ try{
       shutter:window.lastShutter,
       visible:caption.checkVisibility({opacityProperty:true,visibilityProperty:true}),
       name:caption.innerText.trim(),
+      width:document.querySelector('#tripWidth').innerText,
       scaleHidden:document.querySelector('.tripScale').hidden&&getComputedStyle(document.querySelector('#groupRuler')).display==='none'
     };
     document.querySelector('#tripPlay').click();
     return result;
   });
-  const {shutter,visible,name,scaleHidden}=await pass.jsonValue();
+  const {shutter,visible,name,scaleHidden,width:passWidth}=await pass.jsonValue();
   assert.ok(shutter>0&&visible&&scaleHidden,'show star names without rulers in motion');
+  assert.notEqual(passWidth,openingWidth);
   assert.equal(name,'天狼星');
   await p.waitForFunction(()=>window.lastShutter===0);
   assert.match(await p.innerText('#galaxyPins'),/天狼星/);

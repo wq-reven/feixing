@@ -148,7 +148,7 @@ void main(){
       vec3 tangent=normalize(vec3(sight.z,0.,-sight.x));
       dir=normalize(vec2(dot(axis,tangent),dot(axis,cross(sight,tangent)))+vec2(.000001));
       float facing=abs(dot(normal,sight));
-      float thickness=old>.68?.64:.155;
+      float thickness=old>.68?.43+.44*u:.07+.17*v;
       float ratio=sqrt(mix(thickness*thickness,1.,facing*facing));
       // Size depends on projected distance. A few larger discs carry
       // visible structure, most only need a compact light profile.
@@ -266,18 +266,36 @@ void main(){
       col=tint*1.25*disc+nucleus*core*1.75;
       float kind=fract(profile.z*17.01);
       if(detail>.001&&kind<.68){
-        float spin=profile.z<.5?-1.:1.;
-        float a=atan(q.y,q.x+.00001);
-        float wave=2.*a+spin*log(.14+r)*(4.9+4.1*kind)+profile.z*13.;
-        float arm=.5+.5*cos(wave+.42*sin(a+6.*r));
-        float knots=.5+.5*cos(5.*a+17.*r+profile.z*54.);
-        float ridge=arm*arm*(.57+.86*knots);
-        float edge=1.-smoothstep(.18,.46,profile.x);
-        float lane=exp(-160.*q.y*q.y);
-        vec3 arms=tint*vec3(.82,.99,1.21)*(.51+3.46*ridge)*disc;
-        vec3 bulge=nucleus*(1.89*core+.27*exp(-8.*r));
-        col=mix(col,bulge+arms,detail);
-        col*=1.-.72*detail*edge*lane;
+        // The central and off-centre components use the same disc axes.
+        // At just a few pixels across, resolve the envelope before arms.
+        float seed=profile.z;
+        float shape=fract(79.14*seed);
+        float edge=1.-smoothstep(.14,.51,profile.x);
+        float warp=(shape-.5)*q.x*q.x;
+        vec2 p=vec2(q.x,q.y+warp);
+        vec3 body;
+        if(kind<.18){
+          // Clumpy, asymmetric systems; avoid a central spike in every one.
+          vec2 h=p-vec2(.13+.24*shape,.065);
+          vec2 k=p+vec2(.24,.13-.3*shape);
+          float knots=.92*exp(-38.*dot(h,h))+.77*exp(-57.*dot(k,k));
+          body=tint*(1.34*exp(-5.4*length(p))+.76*knots)+.69*nucleus*core;
+        }else{
+          float a=atan(p.y,p.x+.00001),rad=length(p);
+          float spin=seed<.5?-1.:1.;
+          float bar=smoothstep(.53,.92,fract(39.1*seed));
+          float wave=(2.+step(.56,kind))*a+spin*log(.14+rad)*(4.2+5.9*shape)+seed*13.;
+          float arm=.5+.5*cos(wave+.78*sin(a+5.*rad)+.38*sin(a*3.-10.*rad));
+          float knots=.5+.5*cos(5.*a+17.*rad+seed*54.);
+          float ridge=arm*arm*(.43+1.07*knots);
+          float contrast=smoothstep(4.,15.,size)*(1.-edge)*(.52+.48*fract(seed*58.));
+          float lane=exp(-112.*p.y*p.y);
+          vec3 arms=tint*vec3(.82,.99,1.21)*mix(1.24,.39+3.58*ridge,contrast)*exp(-4.92*rad);
+          float centre=bar*exp(-12.*p.x*p.x-147.*p.y*p.y);
+          vec3 bulge=nucleus*(1.68*core+.39*exp(-8.*r)+.69*centre);
+          body=(bulge+arms)*(1.-.74*edge*lane);
+        }
+        col=mix(col,body,detail);
       }else{
         col+=detail*nucleus*(.92*exp(-10.*r)+.24*core);
       }

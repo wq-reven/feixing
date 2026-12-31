@@ -19,9 +19,18 @@ body.immersive #cosmosStart{display:none}
 @media(max-width:700px),(max-height:500px){
   #cosmosStart{height:48px;min-width:120px;font-size:16px;gap:8px}
 }
-#tripTitle{position:absolute;left:50%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
+#tripTitle{display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
+#tripTitle>div{display:flex;align-items:center;justify-content:center}
 #tripTitle strong{font-size:21px;letter-spacing:.17em;font-weight:500}
 #tripTitle small{font-size:12px;letter-spacing:.06em;color:#c4d2e5}
+#tripWidth{margin-left:13px;padding-left:6px;border-left:1px solid #c4d2e568;color:var(--amber);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.015em;text-align:left}
+/* Keep the unit anchored when digits, decimal points or separators change. */
+#tripWidth b{display:inline-block;width:7ch;text-align:right;font-weight:inherit}
+#tripWidth span{display:inline-block;width:3.1em}
+@media(min-width:781px) and (min-height:501px){
+  .cosmic header{display:grid;grid-template-columns:1fr auto 1fr;column-gap:12px}
+  .cosmic header nav{justify-self:end}
+}
 /* Named stars and major galaxies follow the shot, independently of controls. */
 body.cosmic :is(header>.brand,header>nav,footer,#galaxyPins>:not(.neighbour,.majorGalaxy),#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
   transition:opacity .18s ease,visibility .18s;
@@ -121,13 +130,15 @@ body:not(.cosmic) #tripControls:is([data-stage=solarMap],[data-stage=solarClose]
 @media(max-height:670px) and (max-width:700px) and (min-height:501px){
   #galaxyPins .tripScale{bottom:calc(var(--bottom) + 126px)}
 }
-@media(max-width:910px){
+@media(max-width:910px),(max-height:500px){
+  #tripTitle strong{font-size:17px}
   #tripTitle small{font-size:11px}
+  #tripWidth{margin-left:8px;padding-left:5px;font-size:13px;letter-spacing:0}
 }
 @media(max-width:780px),(max-height:500px){
   .cosmic header{justify-content:flex-end}
-  #tripTitle{left:0;transform:none;text-align:left;gap:3px}
-  #tripTitle strong{font-size:17px}
+  #tripTitle{position:absolute;left:0;text-align:left;gap:3px}
+  #tripTitle>div{justify-content:flex-start}
   #tripTitle small{font-size:10px;letter-spacing:0}
   #tripControls{gap:0;padding:3px 5px}
   #galaxyPins{font-size:12px}
@@ -142,11 +153,18 @@ body:not(.cosmic) #tripControls:is([data-stage=solarMap],[data-stage=solarClose]
   #timeControls .icon,#timeControls #toggle,.cosmic #tripControls .icon,.cosmic #tripStops button,#tripPace{height:36px}
   #timeControls .icon,#timeControls #toggle,.cosmic #tripControls .icon{width:36px}
   footer .view button:not(.icon){font-size:13px}
-  #tripTitle{top:56px;left:50%;transform:translateX(-50%);text-align:center;gap:5px}
   #tripTitle small{font-size:11px}
   .cosmic header{justify-content:center}
   .cosmic header nav{gap:clamp(0px,calc(12vw - 39px),8px)}
   #galaxyPins .tripScale{bottom:calc(var(--bottom) + 143px)}
+}
+@media(max-width:700px) and (min-height:501px),(max-width:630px) and (max-height:500px){
+  #tripTitle{top:56px;left:50%;transform:translateX(-50%);text-align:center;gap:5px}
+  #tripTitle>div{justify-content:center}
+}
+@media(max-width:365px){
+  #tripTitle strong{font-size:14px}
+  #tripWidth{font-size:11px}
 }
 @media(max-height:500px){
   #timeControls{padding:3px 4px;gap:0}

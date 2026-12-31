@@ -1185,6 +1185,10 @@ async function run(){
         document.querySelector('#loading span').textContent=pose.mapLevel>=11?'正在载入宇宙网与微波背景':pose.mapLevel>=7?'正在载入星系群':'正在载入银河系';
         return;
       }
+      if(state.cosmic&&params.get('view')==='needle'&&pose.level===8&&!trip.current.free){
+        const needle=galaxy.landmarks.find(g=>g.id==='NGC4565');
+        if(needle){trip.focusGalaxy(needle);dirty=true;return}
+      }
       if(orionPreview&&state.cosmic&&pose.level===5&&galaxy.ready&&!orionReady){
         if(!primingOrion){
           primingOrion=true;
@@ -1705,7 +1709,7 @@ async function run(){
   // Optional, repeatable city previews. Keep the root URL heliocentric.
   const params=new URLSearchParams(location.search),city=params.get('earth');
   const orionPreview=params.get('explore')==='orion';
-  const tripPreviews={orion:5,group:7,virgo:8,laniakea:9,web:10,universe:11};
+  const tripPreviews={orion:5,group:7,virgo:8,needle:8.425,laniakea:9,web:10,universe:11};
   if(params.get('sky')==='center'){yaw=compact?-2.97:-2.79;pitch=compact?.49:.29}
   const instant=previewDays(params.get('at')||'');
   if(!city&&!params.has('moon')){
@@ -1719,7 +1723,7 @@ async function run(){
     }
     updateLocations();
     const tour=params.get('explore'),starVisit=tour==='proxima'||view==='proxima';
-    const stop=starVisit?4:view==='cmb'?lastStop:stages.findIndex(([key])=>key===view);
+    const stop=starVisit?4:view==='cmb'?lastStop:view==='needle'?8:stages.findIndex(([key])=>key===view);
     const companion=localGroup.find(g=>g.id===view);
     const startTrip=!starVisit&&(['sun','stars'].includes(tour)||Object.hasOwn(tripPreviews,tour));
     if(view==='blackhole'||tour==='blackhole')openCore();
@@ -1731,7 +1735,10 @@ async function run(){
       beginTrip(tour==='sun'||tour==='stars'||stop>=1);
       if(startTrip){
         trip.current.x=.5;trip.current.y=.47;
-        if(Object.hasOwn(tripPreviews,tour))trip.seek(tripPreviews[tour],true);
+        if(Object.hasOwn(tripPreviews,tour)){
+          trip.seek(tripPreviews[tour],true);
+          if(tour==='needle')trip.current.needlePass=true;
+        }
         else{
           if(tour==='stars')trip.seek(2.92,true);
           trip.toggle();

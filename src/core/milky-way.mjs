@@ -203,6 +203,7 @@ function companions(group,material){
       vertexShader:groupVS,fragmentShader:groupFS}));
     body.quaternion.copy(item.rotation);
     body.position.copy(item.pos);
+    // Keep the four optical radii in the same light-year units as their positions.
     body.scale.setScalar(item.radius);
     // Submit the four tiny bounding boxes together, even if clipped. This
     // binds the shared volume pipeline before M31 enters the viewport.
@@ -225,8 +226,7 @@ function companions(group,material){
     }
   }
   const eye=new T.Vector3(),frustum=new T.Frustum(),bound=new T.Sphere();
-  function update(camera,origin,span,focal,clip,fade){
-    const wideGroup=smoothstep(span,225000,740000);
+  function update(camera,origin,focal,clip,fade){
     if(fade>0)frustum.setFromProjectionMatrix(clip);
     eye.copy(camera.position).sub(origin).applyQuaternion(galacticInverse).divideScalar(milkyUnit);
     for(const member of members){
@@ -235,21 +235,16 @@ function companions(group,material){
       // crosses the Milky Way. The foreground Clouds keep their own parallax.
       const dy=eye.y-pos.y,t=dy?eye.y/dy:-1;
       const r=t>0&&t<1?Math.hypot(eye.x+t*(pos.x-eye.x),eye.z+t*(pos.z-eye.z)+R0):Infinity;
-      const range=eye.distanceTo(pos),px=radius*focal/Math.max(range,1);
-      // Make small neighbours legible on the map. Their actual centres
-      // stay fixed, and zooming in recovers the optical scale.
-      const lift=member.id==='m31'?.57+1.12*wideGroup:member.id==='m33'?1.12+1.58*wideGroup:.48;
-      const display=member.displayRadius=radius*(1+lift*(1-smoothstep(px,15,120)));
-      body.scale.setScalar(display);
-      u.pixels.value=display*focal/Math.max(range,1);
+      const range=eye.distanceTo(pos);
+      u.pixels.value=radius*focal/Math.max(range,1);
       member.alpha=u.weight.value=fade*(.035+.965*smoothstep(r,23500,54000))*
         (1-smoothstep(range,7000000,25000000));
       body.visible=member.alpha>.001;
       // Pixel size alone also selects large companions *behind* the eye.
       // Cull their 56k point sets in the same coordinate system as the disc.
       if(member.knots)member.knots.visible=body.visible&&u.pixels.value>65&&
-        frustum.intersectsSphere(bound.set(pos,display*1.21));
-      if(body.visible)u.viewer.value.subVectors(eye,pos).applyQuaternion(inverse).divideScalar(display);
+        frustum.intersectsSphere(bound.set(pos,radius*1.21));
+      if(body.visible)u.viewer.value.subVectors(eye,pos).applyQuaternion(inverse).divideScalar(radius);
     }
   }
   return {members,update,install,useSurvey(texture){survey.value=texture;observed.value=1}};
@@ -415,7 +410,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     const fromProxima=arriving?1-smoothstep(pose.solarArrival,.66,.95):smoothstep(exposure.inbound.value,.05,.42);
     marker(visible*(1-smoothstep(sunSize,1.45,5.8))*pose.sunMarkerWeight*Math.max(strength,fromProxima),
       T.MathUtils.lerp(64-41*smoothstep(Math.log10(span),1,10),46,fromProxima));
-    galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-.65*smoothstep(pose.mapLevel,7.35,8.65))*
+    galaxies?.(ly,.77*(1-pose.skyWeight)*smoothstep(pose.coreRadii,540,2300)*(1-.65*smoothstep(pose.mapLevel,6.9,7.96))*
       (1-smoothstep(pose.fieldMpc,5,34)),density);
     if(!ready)return;
     if(!iceWarmed&&ly<15){
@@ -426,7 +421,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
       Promise.all(previews.map(map=>upload(map,()=>true)))
         .catch(()=>console.warn('冰岩纹理将在靠近时上传'));
     }
-    neighbours.update(camera,origin,ly,f,lastClip,pose.neighbourWeight);
+    neighbours.update(camera,origin,f,lastClip,pose.neighbourWeight);
     outerField?.update(pose);
     // Resolve the overexposed centre into individual stars before it
     // fills the field. Environment span here remains heliocentric.
@@ -511,7 +506,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     if(range>5000){
       if(pose.coreDistance<20000000)test(centre,tolerance+3);
       if(neighbours)for(const item of neighbours.members)if(item.alpha>.03)
-        test(item.pos,Math.max(tolerance,item.displayRadius*f/from.distanceTo(item.pos)));
+        test(item.pos,Math.max(tolerance,item.radius*f/from.distanceTo(item.pos)));
     }
     if(best)return hit(best,score<=tolerance,neighbours?.members.find(m=>m.pos===best)?.id);
     const remote=outerField?.pick(x,y,camera,f,touch);
