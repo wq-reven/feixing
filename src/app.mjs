@@ -93,7 +93,7 @@ async function run(){
   const objects=bodies.map(b=>buildBody(b,textures,system));
   const nav=navigation(objects);
   const rings=ringZoom(objects[6]),ringCamera=new T.PerspectiveCamera();
-  const trip=cosmicZoom(outgoing=>fade.begin(outgoing,1.6)),galaxy=milkyWay(scene,resolution,dpr,()=>{dirty=true},resources,
+  const trip=cosmicZoom(),galaxy=milkyWay(scene,resolution,dpr,()=>{dirty=true},resources,
     layer=>renderer.compileAsync(layer,perspective,scene),belt.rockGeometry);
   const tourVisibilityAt=tourVisibility();
   const tripUI=tripInterface(trip,galaxy,state,tripStop,playFromHere,()=>visit(-1),factor=>{

@@ -89,6 +89,7 @@ export function stellarFlight(){
   function aim(pose,star,progress,localSky,size){
     const camera=pose.camera,w=size.x,h=size.y;
     destination.copy(star).applyQuaternion(galacticFrame).multiplyScalar(unit);
+    pose.catalogueWeight=lerp(pose.catalogueWeight??1,1,smoothstep(progress,.06,.59));
     delta.subVectors(destination,camera.position);
     start=delta.length()/AU;
     if(requested&&!locked){remember(pose,size);lock(localSky)}

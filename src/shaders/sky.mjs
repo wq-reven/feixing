@@ -3,8 +3,8 @@ const skyVS=`
   varying vec3 ray;
   varying vec2 lens;
   void main(){
-    // Convert each camera ray back to world space. Translation never changes
-    // the distant sky, while yaw, pitch and roll all affect it.
+    // Convert the ray into the same sky frame as the point catalogue.
+    // Translation never changes the distant sky.
     lens=position.xy*extent+shift;
     ray=vec3(lens,-1.)*mat3(viewMatrix);
     gl_Position=vec4(position.xy,.99999,1.);
@@ -15,7 +15,7 @@ const skyFS=`
   uniform sampler2D coreRadiance;
   uniform bool hasCore;
   uniform mat3 skyFromWorld,galacticFromWorld;
-  uniform float exposure,solarAngle,sunWeight,uncovered,pixelAngle,flightGlow;
+  uniform float exposure,solarAngle,sunWeight,uncovered,pixelAngle,flightGlow,darkAdaptation;
   uniform vec2 solarCenter;
   uniform sampler2D glare;
   varying vec3 ray;
@@ -51,6 +51,10 @@ const skyFS=`
     float contrast=clamp(residual*.31,-limit,limit);
     vec3 background=original*(.93+.16*smoothstep(.016,.16,local)+contrast/max(lum,.023));
     vec3 g=galacticFromWorld*V;
+    // Recover faint outer-disc detail from the existing panorama as the
+    // solar glare recedes. Only the exposure changes, never the sky ray.
+    float faint=(1.-smoothstep(.021,.084,local))*(1.-smoothstep(.055,.33,abs(g.y)));
+    background+=min(neighbourhood,original)*2.3*darkAdaptation*faint;
     // The 16K Galactic map is centred on l=0 and increases to the left.
     // Use its star-subtracted radiance, not a circular glow over the dust.
     if(hasCore&&g.z<-.63&&abs(g.y)<.43){
@@ -136,7 +140,7 @@ const skyFS=`
 const starsVS=`
   attribute vec4 starlight;
   uniform vec2 extent,shift;
-  uniform float dpr,exposure,sunWeight,solarAngle;
+  uniform float dpr,exposure,sunWeight,solarAngle,catalogueWeight;
   uniform vec2 solarCenter;
   varying vec4 light;
   varying vec3 profile;
@@ -154,7 +158,7 @@ const starsVS=`
     float reference=.318+.565*m;
     profile=vec3(span,.5/width,(reference*reference+.08333)/width);
     float source=smoothstep(.001,solarAngle+.028,length(d.xy/max(.001,-d.z)-solarCenter)-solarAngle);
-    float response=(.44+.63*exposure)*smoothstep(.04,.52,exposure);
+    float response=(.44+.63*exposure)*smoothstep(.04,.52,exposure)*catalogueWeight;
     light=vec4(starlight.rgb*mix(1.,source,sunWeight)*response*(1.1-.085*m),m);
   }`;
 const starsFS=`

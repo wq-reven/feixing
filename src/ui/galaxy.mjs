@@ -9,6 +9,11 @@ const {smoothstep}=MathUtils;
 // HYG catalogue row and the field width in light years at which the
 // moving shot clears enough space to name Sirius, Procyon and Epsilon Eridani.
 const featuredStars=new Map([[8,10.2],[20,12.8],[12,16]]);
+// Keep the principal galaxies along the flight and the named survey
+// clusters visible when the controls disappear.
+const majorGalaxies=new Set(['mw',...localGroup.map(g=>g.id),
+  'NGC3031','NGC3034','NGC5457','NGC5194','NGC4565','NGC4486',
+  'localGroup','virgoCluster','laniakea']);
 const ly=d=>d.toFixed(d<10?2:1)+' 光年';
 const farDistance=d=>d>=1e8?+(d/1e8).toFixed(2)+' 亿光年':(d/10000).toFixed(d>=1e6?0:1)+' 万光年';
 const updateText=(node,s)=>{if(node.textContent!==s)node.textContent=s};
@@ -161,7 +166,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const lunar=pose.flybyChapter?pose.flybyChapter==='pair':
       pose.departure===3&&stage===0&&(pose.lunarDeparture?pose.dist>pose.lunarDeparture:span>.0013);
     const titleKey=stellarTitle??(landmark?'pass-'+landmark.en:aboveStart?launchName:sunlight?'sunlight':lunar?'earthMoon':remoteWeb?'remoteWeb':detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage);
-    const measuring=zoom.current.measuring===true;
+    const immersive=document.body.classList.contains('immersive');
+    const measuring=zoom.current.measuring===true&&!immersive;
     cmb.update(pose.fieldMpc,measuring);
     proximaPoint=null;
     hitAreas.length=0;
@@ -240,6 +246,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     if(core&&distance>27000)occupied.push([core[0]-14,core[0]+14,core[1]-14,core[1]+14]);
     function label(id,pos,caption,sub,alpha,kind='',side=1,radius=0){
       if(!state.names||!pos||alpha<.01)return;
+      const major=majorGalaxies.has(id)||id.startsWith('cluster');
+      if(immersive&&!major)return;
       if(!measuring)sub='';
       const [x,y]=pos;
       const top=h<=500?55:w<=700?137:93,bottom=h-(h<=500?56:w<=700?145:107);
@@ -267,6 +275,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         if(!pin){
           pin=document.createElement('div');
           pin.className=kind;pin.dataset.pin=id;
+          if(major)pin.classList.add('majorGalaxy');
           pin.innerHTML='<i class="leaderLine"></i><span class="caption"><span></span><small></small></span>';
           if(id==='star0'||id==='core'){
             const button=document.createElement('button');
@@ -308,10 +317,11 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       label('moon',[moon.screen.x,moon.screen.y],'月球','',smoothstep(span,.00038,.0016)*(1-smoothstep(span,.019,.055)),'milestone');
     const sunOpacity=pose.solarOverview?1:smoothstep(span,213,620);
     label('sun',pose.sunCovered?null:sunPoint,'太阳',location,sunOpacity*pose.sunMarkerWeight,'solarMark',left?-1:1);
-    if(core&&pose.galaxyLabelWeight>0){
+    const milkyLabel=immersive?smoothstep(level,5.85,6):pose.galaxyLabelWeight;
+    if(core&&milkyLabel>0){
       // Keep the caption and its short leader outside the resolved disc.
       const radius=50000*pose.f/core[2];
-      label('mw',core,'银河系','约 10 万光年宽',pose.galaxyLabelWeight*home,'external',1,radius);
+      label('mw',core,'银河系','约 10 万光年宽',milkyLabel*home,'external',1,radius);
     }
     label('core',core,nearCore?'人马座 A*':'银心','',Math.max(nearCore?1:0,smoothstep(distance,17000,44000))*(1-local)*smoothstep(pose.coreRadii,680,2800),'nucleus',left?1:-1);
     if(distance>18000)for(const member of model.companions){
@@ -355,7 +365,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     }
     const nearby=smoothstep(distance,9.6,14);
     const fadeNames=1-smoothstep(distance,26,30);
-    if(state.names&&pose.fieldMpc>8){
+    if(state.names&&(pose.fieldMpc>8||immersive&&level>8.8)){
       const mpc=pose.fieldMpc;
       const far=smoothstep(mpc,190,310);
       let count=0;
@@ -365,7 +375,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         const core=id==='greatAttractor'||id==='laniakea';
         const weight=id==='laniakea'?smoothstep(far,.46,1):id==='greatAttractor'?1-smoothstep(far,0,.46):
           close||id==='cluster100003'||id==='cluster200002'||id==='cluster100006'?1-far:1;
-        const alpha=weight*smoothstep(mpc,close?8:27,close?23:80)*(1-smoothstep(mpc,470,850));
+        const onset=immersive&&id==='virgoCluster'?smoothstep(level,8.8,9):smoothstep(mpc,close?8:27,close?23:80);
+        const alpha=weight*onset*(1-smoothstep(mpc,470,850));
         if(alpha<.05)continue;
         const pt=project(pos.x,pos.y,pos.z);
         if(!pt||pt[2]<.07*pose.dist/(LY*AU))continue;

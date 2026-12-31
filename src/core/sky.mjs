@@ -92,7 +92,8 @@ export function backdrop(scene,textures,dpr) {
     coreRadiance:textures.coreRadiance,hasCore:{value:false},
     galacticFromWorld:{value:new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(galacticFrame.clone().invert()))},
     skyFromWorld:{value:new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(starFrame.clone().invert()))},
-    extent:{value:new T.Vector2()},shift:{value:new T.Vector2()},exposure:{value:.88},
+    extent:{value:new T.Vector2()},shift:{value:new T.Vector2()},exposure:{value:.88},catalogueWeight:{value:1},
+    darkAdaptation:{value:0},
     solarCenter:{value:new T.Vector2()},solarAngle:{value:.01},sunWeight:{value:0},
     uncovered:{value:1},pixelAngle:{value:.001},flightGlow:{value:0}
   };
@@ -137,13 +138,18 @@ export function backdrop(scene,textures,dpr) {
   }
   return function updateSky(camera,pose,body,zoom,screen,sunPosition,planets) {
     const weight=pose.skyWeight??1;
-    sky.visible=stars.visible=weight>0;
+    sky.visible=weight>0;
+    // Nearby stars acquire parallax long before the sky changes from an
+    // inside view of the Milky Way to an external view of the disc.
+    u.catalogueWeight.value=pose.catalogueWeight??1;
+    stars.visible=sky.visible&&u.catalogueWeight.value>0;
     if(!sky.visible)return 0;
     u.hasCore.value=!!textures.coreRadiance.value;
     const w=screen.x,h=screen.y,f=pose.skyFocal??skyFocal(w,h,zoom)*pose.lens;
     u.extent.value.set(w/(2*f),h/(2*f));
     u.shift.value.set((.5-pose.x)*w/f,(pose.y-.5)*h/f);
     u.exposure.value=(.865-(.27+.475*pose.solarCloseup)*pose.isolation)*weight;
+    u.darkAdaptation.value=pose.level==null?0:T.MathUtils.smoothstep(pose.level,1.45,2.25);
     u.pixelAngle.value=1/(f*dpr.value);
     u.flightGlow.value=pose.passLight?1:0;
     if(sunPosition){

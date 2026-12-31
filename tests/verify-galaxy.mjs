@@ -338,6 +338,18 @@ try{
   assert.match(await p.innerText('#galaxyPins'),/仙女座星系/);
   assert.match(await p.innerText('#galaxyPins'),/银河系/);
   assert.equal((await p.getAttribute('#groupRuler path:last-child','d')).split('M').length,25);
+  if(!mobile){
+    await key('KeyI');
+    await p.waitForSelector('body.immersive [data-pin=m31] .caption');
+    assert.ok(await p.isVisible('[data-pin=mw] .caption'));
+    assert.ok(await p.isHidden('#groupRuler')&&await p.isHidden('.tripScale'));
+    await key('KeyL');
+    await p.waitForSelector('[data-pin=m31] .caption',{state:'hidden'});
+    await key('KeyL');
+    await p.waitForSelector('[data-pin=m31] .caption');
+    await key('KeyI');
+    await p.waitForSelector('#groupRuler');
+  }
   await click('#tripMeasure');
   await p.waitForSelector('#groupRuler',{state:'hidden'});
   assert.doesNotMatch(await p.innerText('#galaxyPins'),/光年|直径/);
@@ -369,6 +381,13 @@ try{
     const pic=await sample();
     assert.ok(pic.error===0&&pic.stars>100&&pic.sky>.1,'Missing web at '+stop);
     assert.match(await p.innerText('#galaxyPins'),n===10?/巨引源区域/:/拉尼亚凯亚/);
+    if(!mobile){
+      await key('KeyI');
+      await p.waitForSelector('body.immersive #galaxyPins :is([data-pin^=cluster],[data-pin=laniakea]):not([hidden]) .caption');
+      assert.ok(await p.isHidden('#tripControls'));
+      await key('KeyI');
+      await p.waitForSelector('#tripControls');
+    }
     await shot(stop);
   }
   await click('[data-stop=galaxy]');await settle(6);

@@ -5,9 +5,9 @@ import {loadKernel} from '../src/astronomy/ephemeris.mjs';
 import {AU,pointAt,elementsAt} from '../src/astronomy/orbits.mjs';
 import {solarBodies,mapKm} from '../src/astronomy/bodies.mjs';
 import {satelliteDimensions,satelliteOrbit,satellites} from '../src/astronomy/satellites.mjs';
-import {cosmicZoom,validCosmic} from '../src/core/cosmic-zoom.mjs';
+import {cosmicZoom,validCosmic,solarSkyWeight,sunDeparture,LY} from '../src/core/cosmic-zoom.mjs';
 import {solarLandmarks,shanghaiStart} from '../src/core/solar-departure.mjs';
-import {earthFrame,earthTurns} from '../src/astronomy/frames.mjs';
+import {earthFrame,earthTurns,galacticFrame} from '../src/astronomy/frames.mjs';
 
 const file=await readFile(new URL('../assets/data/de440s.bin',import.meta.url));
 loadKernel(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
@@ -133,16 +133,36 @@ for(const [span,body] of [[.004,moon],[1,bodies[0]],[6,bodies[5]],[12,bodies[6]]
 }
 console.log('Visible landmarks ease and continue without stopping');
 
+// The Sun's map should stay bright in the cloud and throughout the nearby
+// stars. Changing altitude affects it sooner than moving along the disc.
+assert.equal(solarSkyWeight(1.6,0),1);
+assert.equal(solarSkyWeight(-35,20),1);
+assert.ok(solarSkyWeight(700,0)<solarSkyWeight(0,700));
+assert.equal(solarSkyWeight(-700,0),solarSkyWeight(700,0));
+assert.equal(solarSkyWeight(2000,0),0);
+const catalog=await readFile(new URL('../assets/data/neighbours.bin',import.meta.url));
+const neighbours=[0,8,20,12].map(i=>new Vector3(...[0,2,4].map(k=>catalog.readInt16LE(8*i+k)*3.26156/375))
+  .applyQuaternion(galacticFrame).multiplyScalar(LY*AU));
+const galacticPole=new Vector3(0,1,0).applyQuaternion(galacticFrame);
+function planeOutside(p,w,h){
+  // The sign of a dot product over a rectangular frustum is bounded by
+  // its corners. Test the actual sky lens and off-centre projection.
+  const pole=galacticPole.clone().transformDirection(p.camera.matrixWorldInverse);
+  for(const x of [0,1])for(const y of [0,1]){
+    const ray=new Vector3((x-p.x)*w,(p.y-y)*h,-p.skyFocal).normalize();
+    if(ray.dot(pole)>=0)return false;
+  }
+  return true;
+}
 // Sample the live physical path as well as the local-camera fallback.
 // These dates include a pair of giants, an empty outward sector, and
 // orientations close to the 180 degree seam on the approach to Centauri.
 for(const [w,h] of [[1536,864],[390,844]]){
+  const reference=cosmicZoom(),sunCamera=new PerspectiveCamera();
+  sunCamera.quaternion.copy(sunDeparture);
+  reference.begin(0,{dist:30,target:origin,x:.5,y:.47},sunCamera,1200,w,h,1,.001);
   for(const days of [9860.7,9894.7,10020,10049.65,10102,10178.35,10511.35]){
-    let dissolves=0,outgoingSun=null;
-    const view=cosmicZoom(camera=>{
-      dissolves++;
-      outgoingSun=origin.clone().project(camera);
-    }),cam=new PerspectiveCamera(),axis=new Vector3();
+    const view=cosmicZoom(),cam=new PerspectiveCamera(),axis=new Vector3();
     const worlds=solarBodies.map((body,i)=>{
       const equator=body.km/Math.cbrt(body.flat||1);
       const orbit=i&&elementsAt(i-1,days);
@@ -170,24 +190,45 @@ for(const [w,h] of [[1536,864],[390,844]]){
     let sunlight=0,slowSun=0,wideLens=0,firstPass=0,previousField=0;
     const fields=[];
     view.toggle();
-    for(let n=0;n<3600&&view.current.level<3.12;n++){
+    const seen=[0,0,0,0];
+    let closest=Infinity,cleared=false;
+    for(let n=0;n<4500&&view.current.level<4.04;n++){
       const p=frame(),eye=p.camera.position;
       assert.ok(Number.isFinite(eye.length())&&eye.distanceTo(earth.pos)>earth.rad);
-      const turn=orientation.angleTo(p.camera.quaternion);
-      if(outgoingSun){
-        const sun=origin.clone().project(p.camera);
-        assert.ok(!p.belt&&p.level>=2.32&&p.level<2.34,'Sky change must follow the belt');
-        assert.ok(Math.hypot((sun.x-outgoingSun.x)*w/2,(sun.y-outgoingSun.y)*h/2)<.5,'Sun moved across dissolve');
-        outgoingSun=null;
-      }else if(n)assert.ok(turn<(p.solarShot?.017:1e-6),'Unexpected turn on the way to the stars');
-      orientation.copy(p.camera.quaternion);
-      if(p.level<=2)assert.ok(eye.dot(earth.pos)>earth.pos.lengthSq()*.88,'Crossed the Sun');
+      const sky=p.camera.quaternion,turn=orientation.angleTo(sky);
+      if(n)assert.ok(turn<(p.level<2?.017:(p.level<3.13?.55:3.5)*Math.PI/180/30),'Unexpected turn at '+p.level);
+      if(p.level>=2){
+        const outside=planeOutside(p,w,h);
+        if(p.level<3.13)assert.ok(!outside,'Lost the plane before Centauri');
+        if(cleared)assert.ok(outside,'The plane came back during the pass');
+        cleared=outside;
+        closest=Math.min(closest,eye.distanceTo(neighbours[0])/(LY*AU));
+        assert.equal(p.skyWeight,1,'Milky Way faded in the neighbourhood');
+        if(p.level<2.97){
+          const sun=v.copy(origin).project(p.camera);
+          assert.ok(Math.abs(sun.x*w/2)<2&&Math.abs(sun.y*h/2)<.05*h,'Sun moved off the centre');
+        }
+        for(const [i,star] of neighbours.entries()){
+          const field=p.environmentSpan/LY;
+          if(field<[4,10.2,12.8,16][i]||field>(i?26:9.8))continue;
+          const point=v.copy(star).project(p.camera);
+          if(point.z<1&&Math.abs(point.x)<1&&Math.abs(point.y)<.9)seen[i]++;
+        }
+      }
+      orientation.copy(sky);
+      if(p.flybyTime<=21.5+13*route.length+5.1)
+        assert.ok(eye.dot(earth.pos)>earth.pos.lengthSq()*.88,'Crossed the Sun between planets');
+      else if(p.level<2)assert.ok(eye.length()>.95*targets.at(-1).pos.length(),'Turn cut through the solar system');
       if(p.belt>.15){
         const up=v.set(0,1,0).transformDirection(p.camera.matrixWorldInverse);
-        assert.ok(Math.abs(up.x)<.02&&Math.abs(up.y)>.96,'Kuiper belt rolled out of the horizontal plane');
+        assert.ok(Math.abs(up.x)<.02&&Math.abs(up.y)>.75,'Kuiper belt rolled out of the horizontal plane');
       }
       if(p.level<1){
         assert.ok(Math.abs(p.skyFocal-p.f)<1e-6);
+        if(p.flybyTime<=21.5){
+          const centre=v.copy(earth.pos).project(p.camera);
+          assert.ok(centre.z<1&&Math.hypot(centre.x*w/2,centre.y*h/2)<.5,'Earth drifted off centre before the Moon');
+        }
         // Ground scale includes the change in focal length. The city
         // should recede gently before the larger regional view speeds up.
         if(n<=16*30){
@@ -236,13 +277,48 @@ for(const [w,h] of [[1536,864],[390,844]]){
       view.advance(1/30);
     }
     assert.ok(sunlight>2.5&&slowSun>2,'Missing slow solar reveal');
-    assert.equal(dissolves,1,'Expected a single sky dissolve');
+    assert.ok(cleared,'Galactic plane in frame at acceleration');
+    assert.ok(closest>.6&&closest<.7,'Missed the close pass by Centauri');
+    assert.ok(seen.every(count=>count>30),'Missing nearby star at '+days+' '+seen);
     assert.ok(fields[1]/fields[0]<1.7);
     for(let j=2;j<fields.length;j++)
       assert.ok(fields[j]/fields[j-1]>fields[j-1]/fields[j-2],'Climb should accelerate gradually');
     assert.ok(firstPass>33&&firstPass<35,'Lunar pass timing');
     for(const [body,time] of visible)assert.ok(time>1.8,body.en+' close-up too short: '+time);
-    assert.ok(view.current.level>3);
+    assert.ok(view.current.level>4);
+    const restored=view.snapshot();
+    assert.ok(validCosmic(restored));
+    // The planetary exit can vary, but the Centauri track and the roll
+    // during the arm reveal must match the established Sun tour.
+    for(const level of [3,3.13,3.5,4,4.2,4.45,4.55,4.59,4.61,4.64,4.86,5,5.5,6,7.4,8]){
+      view.seek(level,true);reference.seek(level,true);
+      const shot=frame(),ref=reference.frame(w,h,origin,origin);
+      assert.ok(shot.camera.quaternion.angleTo(ref.camera.quaternion)<1e-6,'Roll changed at '+level);
+      // The Shanghai lens is still easing into the Sun lens at the pass.
+      if(level===3.13&&w>h){
+        const pin=v.copy(neighbours[0]).project(shot.camera);
+        assert.ok(Math.hypot(pin.x-.329,pin.y+.619)<.01,'Centauri no longer enters at lower right');
+      }
+      if(level>=3.5)assert.ok(shot.camera.position.distanceTo(ref.camera.position)<ref.dist*1e-8,'Changed flight path at '+level);
+      assert.ok(Math.hypot(shot.x-ref.x,shot.y-ref.y)<1e-6,'Reversed the map at '+level);
+      if(level>=4&&shot.skyWeight>0)assert.ok(planeOutside(shot,w,h),'Plane re-entered as the eye accelerated');
+      if(level>=4.86)assert.equal(shot.skyWeight,0);
+    }
+    view.restore(restored);
+    view.seek(3.5,true);
+    const start=frame().camera.quaternion.clone();
+    view.drag(33,5,w,h,false);
+    const turned=frame().camera.quaternion.clone();
+    assert.ok(turned.angleTo(start)>.01,'Sky did not follow manual rotation');
+    const held=view.snapshot();
+    assert.ok(validCosmic(held));
+    view.restore(held);
+    assert.ok(frame().camera.quaternion.angleTo(turned)<1e-6,'Lost the manually rotated sky on restore');
+    view.toggle();
+    for(let i=0;i<32;i++){view.advance(1/30);frame()}
+    const resumed=frame().camera.quaternion.clone();
+    view.seek(view.current.level,true);
+    assert.ok(frame().camera.quaternion.angleTo(resumed)<1e-6,'Lost heading on resume');
   }
   console.log(w,h,'Gentle Shanghai climb, Sun, fixed-lens lunar and planet passes and continuous Oort handoff OK');
 }

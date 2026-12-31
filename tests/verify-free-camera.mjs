@@ -41,13 +41,16 @@ for(const [w,h] of [[1536,864],[390,844]]){
       assert.ok(slope<Math.PI/10,'Milky Way tilted too far at '+i/fps+'s');
     }
     if(i<=38*fps)opening+=angle;
-    else if(i<=58*fps)stellar+=angle;
+    else if(i<=58*fps){
+      stellar+=angle;
+      assert.ok(angle*fps<3.5&&Math.abs(delta.z)<.00001,'The nearby pan sped up or rolled');
+    }
     if(i>95*fps)roll+=2*Math.atan2(Math.abs(delta.z),Math.abs(delta.w))*180/Math.PI;
     if(i>118*fps&&i<=147*fps)crossing+=angle;
     if(i>147*fps)finale+=angle;
   }
   assert.ok(opening>5&&opening<16&&peak<6,'Unexpected turn during the Sun tour');
-  assert.ok(stellar<.01,'The sky must stay still through the nearby stars');
+  assert.ok(stellar>40&&stellar<48,'Expected one steady turn away from the Galactic plane');
   assert.ok(roll<11&&crossing<32&&finale<8,'Excess rotation on the galaxy map');
   trip.seek(4,true);
   const map=trip.frame(w,h,zero,zero).camera;

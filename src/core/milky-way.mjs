@@ -431,7 +431,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     // Resolve the overexposed centre into individual stars before it
     // fills the field. Environment span here remains heliocentric.
     const resolve=1-smoothstep(pose.coreDistance,5000,33000);
-    const fade=local*smoothstep(Math.log(ly),Math.log(175),Math.log(3580))*
+    const fade=local*(1-pose.skyWeight)*
       (.016+.984*outer*(1-.63*resolve))*smoothstep(pose.coreDistance,.16,1.)*
       (1-smoothstep(pose.coreDistance,12000000,28000000));
     // The projected area of the disc shrinks rapidly towards an edge-on

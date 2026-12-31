@@ -1,5 +1,6 @@
 body.cosmic :is(.frames,#scale,.dock:not(#tripControls),#fly,#outerInfo,#distanceGuide,#marsReference,#earthZoom,.view .separator),
-body.immersive #galaxyPins{display:none!important}
+body.immersive #galaxyPins>:not(.majorGalaxy){display:none!important}
+body.cosmic.tripQuiet #galaxyPins .majorGalaxy small{display:none}
 /* Let the compositor prepare the canvas and frosted controls under the
    loader. An opaque cover defers that work to the first moving frames. */
 body.cosmic #loading{background:#04070efc}
@@ -21,11 +22,11 @@ body.immersive #cosmosStart{display:none}
 #tripTitle{position:absolute;left:50%;transform:translateX(-50%);display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
 #tripTitle strong{font-size:21px;letter-spacing:.17em;font-weight:500}
 #tripTitle small{font-size:12px;letter-spacing:.06em;color:#c4d2e5}
-/* The guided shot times its own nearby star captions independently of the controls. */
-body.cosmic :is(header>.brand,header>nav,footer,#galaxyPins>:not(.neighbour),#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
+/* Named stars and major galaxies follow the shot, independently of controls. */
+body.cosmic :is(header>.brand,header>nav,footer,#galaxyPins>:not(.neighbour,.majorGalaxy),#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
   transition:opacity .18s ease,visibility .18s;
 }
-body.cosmic.tripQuiet :is(header>.brand,header>nav,footer,#galaxyPins>:not(.neighbour),#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
+body.cosmic.tripQuiet :is(header>.brand,header>nav,footer,#galaxyPins>:not(.neighbour,.majorGalaxy),#labels,#shade,#detailPanel,#flyHint,#qualityStatus){
   opacity:0!important;visibility:hidden;pointer-events:none;transition-duration:.42s;
 }
 body.cosmic.tripQuiet,body.cosmic.tripQuiet #sky{cursor:none!important}
