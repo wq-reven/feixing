@@ -22,6 +22,18 @@ const foreground={
   4634:[12,15],4472:[2.4,7],4563:[3,6],NGC4565:[16,29,41]
 };
 
+// Smaller survey members crossing the edges of each composition, in
+// approximate order of entry. These are existing galaxy-field.bin rows.
+// They stay in the normal instanced draw and never receive labels.
+const widePasses=[
+  5534,5628,3365,7542,8009,5510,5568,5629,2484,5640,2483,5493,
+  5527,14508,14496,10304,2496,5622,14500,7574,5529,8705,5661,
+  5613,12914,5624,5656,8763,5679,5581,3412,3376,1879,3385,3364,1572,
+  3432,5687,3402,5637,1268,3440,3404,5557,3181,2594,1274,14514,5552,
+  7912,1041,2222,5700,3462,2838,3525,3357
+];
+const tallPasses=[10334,3360,7640,3388,5616,5596,1069,5636,1072,3693,5570,5590];
+
 // The straight flight sees the measured disc from above. Use a fixed
 // illustrative inclination for the enlarged disc on this route, with
 // its dust lane crossing the sightline near closest visible approach.
@@ -155,7 +167,7 @@ export function galaxyField(group,buffer,unitLy,screen,material){
   const params=new Float32Array(entries.length*3);
   const uniforms={...material,unitLy:{value:unitLy},focal:{value:1},level:{value:0},screen,
     needleIndex:{value:namedStart+needle.index},needleBlend:{value:0},needleAxis:{value:measured},virgo:{value:virgoCentre},
-    departurePlane:{value:new T.Vector4()},highlights:{value:params},
+    departurePlane:{value:new T.Vector4()},highlights:{value:params},smallLight:{value:new T.Vector2()},
     namedStart:{value:namedStart},fieldWeight:{value:1}};
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,defines:{HIGHLIGHT_COUNT:entries.length},vertexShader:fieldVS,fragmentShader:fieldFS,
     transparent:true,depthTest:false,depthWrite:false,blending:T.CustomBlending,
@@ -165,6 +177,16 @@ export function galaxyField(group,buffer,unitLy,screen,material){
   group.add(mesh);
   const box=new T.BoxGeometry(2.4,2.4,.92),featured=new Map();
   const drawIndex=i=>i<names.length?namedStart+i:i-names.length;
+  // The sign selects the composition. The magnitude is a constant
+  // per-object boost with a cap for the larger survey members.
+  const small=new Float32Array(count),location=new T.Vector3();
+  for(const [sign,indices] of [[1,widePasses],[-1,tallPasses]]){
+    for(const i of indices){
+      const mly=location.fromArray(pos,3*i).length()*1e-6;
+      small[drawIndex(i)]=sign*(4+.5*Math.min(mly,70))*Math.min(1,36000/profile[4*i]);
+    }
+  }
+  geo.setAttribute('smallGain',new T.InstancedBufferAttribute(small,1));
   entries.sort(([a],[b])=>Number(b===needle.id)-Number(a===needle.id));
   for(const [slot,[key,[gain,limit,end=2*limit]]] of entries.entries()){
     const i=Number.isInteger(+key)?+key:names.find(g=>g.id===key).index;
@@ -187,7 +209,9 @@ export function galaxyField(group,buffer,unitLy,screen,material){
     // Reduce only the extra magnification in the crowded cluster core.
     // This is a property of each catalogue position, fixed throughout the shot.
     const spacing=.4+.6*smoothstep(centre.distanceTo(virgoCentre),5e6,12e6);
-    return 1+(lift-1)*spacing;
+    const gain=small[drawIndex(i)],strength=uniforms.smallLight.value;
+    const extra=Math.abs(gain)*(gain>0?strength.x:strength.y)*smoothstep(mly,1.5,5);
+    return 1+(lift-1)*spacing+extra;
   };
   function update(pose){
     const {mapLevel:level,f,camera}=pose;
@@ -198,6 +222,10 @@ export function galaxyField(group,buffer,unitLy,screen,material){
     uniforms.level.value=level;
     const {normal,constant}=pose.departurePlane;
     uniforms.departurePlane.value.set(normal.x,normal.y,normal.z,constant);
+    // Settle before departure. During the flight only position, range
+    // and perspective determine when these galaxies enter and recede.
+    const wide=smoothstep(camera.aspect,.89,1.48);
+    uniforms.smallLight.value.set(wide,1-wide).multiplyScalar(smoothstep(level,7.57,7.97));
     const profileView=!pose.needlePass&&pose.galaxyTarget!==needle.id;
     const screenAxis=uniforms.needleAxis.value=profileView?(camera.aspect<1?needleTall:needleWide):measured;
     viewer.subVectors(camera.position,group.position).applyQuaternion(inverse.copy(group.quaternion).invert()).divideScalar(unitLy);

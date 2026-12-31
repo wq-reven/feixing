@@ -41,6 +41,16 @@ assert.ok(needle.pos.distanceTo(needleCentre)<1,'The flyby pivot must match the 
 const nucleus=needle.pos.clone().applyQuaternion(galacticFrame).multiplyScalar(unit);
 const pole=new Vector3(0,0,1).applyQuaternion(needle.rotation).applyQuaternion(galacticFrame);
 const index=uniforms.needleIndex.value;
+const smallRows=[];
+for(let slot=0;slot<geometry.attributes.smallGain.count;slot++){
+  const gain=geometry.attributes.smallGain.getX(slot);
+  if(!gain)continue;
+  const i=slot+names.length;
+  assert.ok(i<rows&&!(profile[i*4+2]&localDwarf),'Unexpected Local Group or simulated foreground member');
+  assert.equal(geometry.attributes.accent.getX(slot),0);
+  assert.ok(point.fromBufferAttribute(geometry.attributes.centre,slot).distanceTo(p.fromArray(pos,3*i))<1);
+  smallRows.push({i,gain});
+}
 assert.ok(point.fromBufferAttribute(geometry.attributes.centre,index).distanceTo(needle.pos)<2);
 assert.ok(point.set(0,0,1).applyQuaternion(needle.rotation).angleTo(p.fromArray(axis,needle.index*3))<1e-6);
 assert.ok(Math.abs(point.dot(needle.pos.clone().normalize()))<1e-6);
@@ -112,6 +122,7 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
   const discs=field.mesh.children;
   assert.ok(discs.length>=10,'The foreground should include a range of volumetric discs');
   const passes=new Set(),first=new Set();
+  const smallCounts=[];
   const trail=new Set();
   const plane=view.frame(w,h,zero,zero).departurePlane.clone();
   const corridor=[];
@@ -157,6 +168,20 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
     }
     field.update(pose);
     let inFrame=0,dominant=0;
+    if([7,13,17,22].includes(j/60)){
+      let small=0;
+      for(const {i,gain} of smallRows){
+        const strength=gain>0?uniforms.smallLight.value.x:uniforms.smallLight.value.y;
+        if(!strength)continue;
+        project(point.fromArray(pos,3*i));
+        if(p.z>=0)continue;
+        p.applyMatrix4(pose.camera.projectionMatrix);
+        if(Math.abs(p.x)>=1||Math.abs(p.y)>=1)continue;
+        if(j===7*60)assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y))>.55,'Crowded Local Group opening');
+        small++;
+      }
+      smallCounts.push(small);
+    }
     if(!arrival&&pose.stage===9)arrival={seconds:j/60-7,passes:passes.size};
     if(j>=7*60){
       assert.ok(plane.normal.distanceTo(pose.departurePlane.normal)<1e-9&&
@@ -235,6 +260,9 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
     assert.ok(firstEntry<4&&secondEntry-firstEntry>1.5&&secondEntry<8,'Stagger the first two foreground entries');
   }
   assert.ok(mainProfile>60,'Missing a sustained edge-on Needle in the main flight');
+  assert.ok(smallCounts[1]>smallCounts[0]&&smallCounts[2]>smallCounts[1]&&smallCounts[3]>smallCounts[2],
+    'Small galaxies should enter in stages during the first 15 seconds');
+  console.log('Small survey centres at 0, 6, 10 and 15 seconds',smallCounts);
   console.log('Opening entries (seconds)',[...earlyPasses.values()],'main Needle in profile (seconds)',mainProfile/60);
   assert.ok(arrived>2300&&resolved.size>=6&&resolved.has(needle.id));
   assert.ok(passes.size>=6&&discFrames>60*8&&overlap>60*3,'Sparse foreground on the way to Virgo');

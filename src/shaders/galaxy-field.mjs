@@ -8,6 +8,8 @@ attribute vec3 centre,axis;
 attribute vec4 profile;
 attribute float tile;
 attribute float accent;
+attribute float smallGain;
+uniform vec2 smallLight;
 uniform vec3 highlights[HIGHLIGHT_COUNT];
 uniform float unitLy,focal,level,fieldWeight;
 uniform vec4 departurePlane;
@@ -48,6 +50,8 @@ void main(){
   bool named=gl_InstanceID>=namedStart;
   float light=1.-.57*smoothstep(18.,65.,mly);
   float visibility=local?1.:accent>.5?focus.y:light*mix(.055,1.,max(along,nearEye));
+  float companion=smallGain>0.?smallLight.x:smallGain<0.?smallLight.y:0.;
+  visibility=mix(visibility,max(visibility,1.-.38*smoothstep(55.,140.,mly)),companion);
   // Match galaxyScale. The foreground resolves well before closest
   // approach. Unresolved satellites stay on the faint background layer.
   float lift=1.+smoothstep(.18,4.,mly)*1.3+smoothstep(4.,17.,mly)*.76;
@@ -57,6 +61,7 @@ void main(){
   float middle=along*smoothstep(.48,.89,power)*smoothstep(2.,7.,mly);
   lift=accent>.5?lift*focus.x:faint?lift:lift+.44*mly*middle/(1.+.043*mly);
   if(accent<.5&&!faint)lift=1.+(lift-1.)*(.4+.6*smoothstep(5.,12.,length(centre-virgo)*.000001));
+  lift+=abs(smallGain)*companion*smoothstep(1.5,5.,mly);
   float radius=physical*(local?1.:lift)*mix(.54,1.,visibility);
   if(local)radius=min(radius,18.+max(0.,radius-18.)*smoothstep(60.,200.,radius));
   float spread=.66+.54*fract(profile.w*97.);
