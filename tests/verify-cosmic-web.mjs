@@ -81,7 +81,7 @@ for(const block of outer.ranges){
 assert.equal(previous,outer.count);
 console.log('Continuous outer branches',connections);
 assert.equal(lastStop,12);
-assert.equal(tourDuration,199);
+assert.equal(tourDuration,217);
 const sg=supergalactic.clone().invert();
 const centre=i=>new Vector3().fromArray(survey.centres,i*3).applyQuaternion(sg);
 assert.ok(centre(0).x< -30&&centre(1).x< -60&&centre(3).x>60,'Centaurus, Norma and Perseus on opposite sides');

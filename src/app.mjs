@@ -22,7 +22,7 @@ import {motionResolution} from './core/motion.mjs';
 import {navigation,zoomStep} from './core/navigation.mjs';
 import {ringZoom} from './core/ring-zoom.mjs';
 import {cosmicZoom,stages,lastStop,LY,R0,sunDeparture} from './core/cosmic-zoom.mjs';
-import {polarStart} from './core/solar-departure.mjs';
+import {shanghai,shanghaiStart,cityDirection} from './core/solar-departure.mjs';
 import {localGroup} from './astronomy/local-group.mjs';
 import {milkyWay} from './core/milky-way.mjs';
 import {nucleus,coreSpan,coreView} from './core/galactic-core.mjs';
@@ -93,10 +93,9 @@ async function run(){
   const objects=bodies.map(b=>buildBody(b,textures,system));
   const nav=navigation(objects);
   const rings=ringZoom(objects[6]),ringCamera=new T.PerspectiveCamera();
-  const trip=cosmicZoom(),galaxy=milkyWay(scene,resolution,dpr,()=>{dirty=true},resources,
+  const trip=cosmicZoom(outgoing=>fade.begin(outgoing,1.6)),galaxy=milkyWay(scene,resolution,dpr,()=>{dirty=true},resources,
     layer=>renderer.compileAsync(layer,perspective,scene),belt.rockGeometry);
   const tourVisibilityAt=tourVisibility();
-  let orbitVisibility=1;
   const tripUI=tripInterface(trip,galaxy,state,tripStop,playFromHere,()=>visit(-1),factor=>{
     if(!trip.current)return;
     views.record('scale');trip.wheel(factor,true);dirty=true;
@@ -164,7 +163,7 @@ async function run(){
     ui.updateFocus();
   }
   const ui=setupUI(state,{views,timeline,focus:visit,roam:toggleFlight,stop:nav.stop,earth:weather.show,
-    isCosmos:()=>!!trip.current?.departure?.polar,
+    isCosmos:()=>trip.current?.departure?.city==='shanghai',
     explore:name=>name==='cosmos'?openCosmos():name==='galaxy'?playTrip():name==='proxima'?openProxima():name==='blackhole'?openCore():director.start(name),outer:outerView,
     galaxy(){
       if(state.cosmic){tripStop(6);return}
@@ -364,7 +363,7 @@ async function run(){
     views.record();
     goTo(...args);
   }
-  function beginTrip(preset=false,playback=false,polar=false){
+  function beginTrip(preset=false,playback=false,cosmos=false){
     outbound=false;
     pendingOut=0;moonLock=null;
     // Match the apparent disc at entry while changing the local coordinate
@@ -372,7 +371,7 @@ async function run(){
     const subject=objects[state.focus];
     const ratio=subject?subject.equator*mapKm/subject.rad:state.physical?AU/flightAU:playback?1:null;
     const entry=state.physical?{...pose,target:pose.target.clone().multiplyScalar(ratio)}:pose;
-    const planet=playback&&!polar&&state.focus>0&&subject?subject:null;
+    const planet=playback&&!cosmos&&state.focus>0&&subject?subject:null;
     const m=moons.moon;
     const lunar=planet&&state.focus===3&&!state.accurate&&!state.satelliteView&&
       !state.flightView&&zoom>=.8&&zoom<=1.25&&m.onScreen&&m.group.visible&&m.px>3&&
@@ -383,7 +382,7 @@ async function run(){
     // Presets have no incoming camera to match. A trip launched from the
     // live scene always starts with the user's exact orientation.
     if(preset)trip.current.q=sunDeparture.toArray();
-    if(polar)polarStart(trip.current,subject,axis,width,height);
+    if(cosmos)shanghaiStart(trip.current,subject,state.days,width,height);
     if(state.flightView){
       trip.current.flight=state.roaming?'look':'orbit';
       state.flightView=null;
@@ -504,7 +503,7 @@ async function run(){
     if(state.cosmic&&(trip.current.level<lastStop||trip.playing)){
       trip.toggle();dirty=true;return;
     }
-    if(trip.current?.departure?.polar){openCosmos(true);return}
+    if(trip.current?.departure?.city==='shanghai'){openCosmos(true);return}
     views.record();
     galaxy.prepare();
     if(!state.cosmic&&!flight&&!rings.active&&objects[state.focus]&&
@@ -617,7 +616,7 @@ async function run(){
     else if(index===BELT){yaw=-1.07;pitch=.315}
     else if(state.satelliteView)({yaw,pitch}=moons.vantage(index));
     else if(index===3&&state.daySide)({yaw,pitch}=moons.daySide(state.days,state.scale,resolution.value,state.accurate?skyFocal(width,height,1):mapFocal,studyFrame(true)));
-    else if(index===3&&!state.night&&!state.backlight)pitch=moons.earthPitch(state.days,yaw);
+    else if(index===3&&!state.night&&!state.backlight)pitch=moons.earthPitch(state.days,yaw,state.scale);
     zoom=goalZoom=1;
     ui.updateFocus();
     canvas.classList.remove('hover');
@@ -785,6 +784,10 @@ async function run(){
     const i=state.focus,b=bodyAt(i);
     if(state.cosmic){
       const leg=trip.current;
+      // While parked, keep the city under the centre pixel as Earth
+      // rotates. A manual camera or a moving tour owns its orientation.
+      if(leg.departure?.city==='shanghai'&&!leg.level&&!leg.free)
+        shanghaiStart(leg,objects[3],state.days,width,height);
       if(leg.source===3&&leg.departure&&leg.level<1)moons.prepareMoon(state);
       pose=trip.frame(width,height,objects[3].pos,system.position,objects[leg.source]?.pos,worlds);
       proxima.aim(pose);
@@ -886,20 +889,23 @@ async function run(){
       if(i===6)px*=compact?.617:.665;
       if(i===7)px*=compact?.681:.607;
       if(i===0)px*=.925;
-      if(i===3&&!state.accurate&&!state.night&&!state.backlight&&!state.daySide){
+      if(i===3&&!state.accurate&&!state.night&&!state.backlight&&!state.daySide&&!state.satelliteView){
         if(!compact)nx=.647;
-        const room=compact?width*.45:Math.min(width*(1-nx)-13,width*nx-Math.max(width*.28,245)-12);
-        px=Math.min(px,Math.max(width*.09,room/2.79),height*.248);
-        if(state.scale===1&&!state.satelliteView){
-          const {x,y}=moons.earthPair,r=moons.moon.km/b.equator;
-          const left=Math.max(1,r-x),right=Math.max(1,r+x);
-          const top=Math.max(1,r-y),bottom=Math.max(1,r+y);
-          const x0=compact?12:Math.max(245,width*.28)+10,x1=width-14;
-          const y0=compact?70:92,y1=height-(compact?Math.min(height*.38,315):102);
-          px=Math.min(px,(x1-x0)/(left+right),(y1-y0)/(top+bottom));
-          nx=clamp(nx*width,x0+left*px,x1-right*px)/width;
-          ny=clamp(ny*height,y0+top*px,y1-bottom*px)/height;
-        }
+        px=Math.min(px,width*(compact?.2:.12),height*.248);
+        const {x,y,z}=moons.earthPair,r=moons.moon.km/b.equator;
+        // In display mode the nearer lunar limb can project beyond the
+        // orthographic bounds. Reserve that space before fitting the pair.
+        const k=state.scale===0?1/(1-Math.max(0,z+r)*px/mapFocal):1;
+        const left=Math.max(1,(r-x)*k),right=Math.max(1,(r+x)*k);
+        const top=Math.max(1,(r-y)*k),bottom=Math.max(1,(r+y)*k);
+        // On phones the map controls sit above the globe and the info
+        // panel below it. Leave the bottom caption clear of that panel.
+        const x0=compact?18:Math.max(260,width*.28)+20,x1=width-(compact?18:width*.044);
+        const y0=compact?130:height<=500?60:106;
+        const y1=height-(compact?Math.min(354,height-182):height<=500?98:132);
+        px=Math.min(px,(x1-x0)/(left+right),(y1-y0)/(top+bottom));
+        nx=clamp(nx*width,x0+left*px,x1-right*px)/width;
+        ny=clamp(ny*height,y0+top*px,y1-bottom*px)/height;
       }
       if(state.satelliteView){
         const system=systemFrame(i);
@@ -1130,9 +1136,9 @@ async function run(){
       b.update(camera,state.days-modelEpoch,state.seconds,state.photosphere,state.playing?state.rate:0,dpr.value);
     }
     if(b.path){
-      const paths=state.focus!==BELT&&state.orbits&&(!state.galactic||state.outer||state.physical||state.cosmic);
+      const paths=!pose.hideOrbits&&state.focus!==BELT&&state.orbits&&(!state.galactic||state.outer||state.physical||state.cosmic);
       const opacity=state.physical?clamp(1-focal*b.rad/(12*viewPos.length()),0,1)*.36:Math.max(0,1-pose.isolation*1.6)*(pose.paths??1);
-      b.path.update(b.orbit,b.axis,paths?opacity*orbitVisibility:0,state.hover===i?1:0);
+      b.path.update(b.orbit,b.axis,paths?opacity:0,state.hover===i?1:0);
     }
   }
   function draw(dt,moving,preparing=false){
@@ -1154,7 +1160,7 @@ async function run(){
       return;
     }
     if(!director.space){
-      if(!beyond)labels.layout(width,height,moving,pose.level);
+      if(!beyond&&!pose.solarOverview)labels.layout(width,height,moving,pose.level);
       ui.updateDate();
     }
     fade.update(dt,!!(press?.drag||pointers.size>1||nav.moving()));
@@ -1213,9 +1219,12 @@ async function run(){
     updateLocations();
     const beltTarget=state.focus===BELT?rock:flightRock||nav.tracked;
     if(state.focus<0||state.focus===BELT||flight)belt.advance(state.days-modelEpoch,beltTarget);
-    journey.update(state.days,state.galactic&&!state.outer&&!state.cosmic,state.orbits,state.hover,
+    // Waking playback controls must never bring the orbit lines back.
+    const hideOrbits=outbound||launch==='tour'||trip.touring;
+    journey.update(state.days,state.galactic&&!state.outer&&!state.cosmic,!hideOrbits&&state.orbits,state.hover,
       state.physical?0:flight?Math.max(0,1-pose.isolation*1.6):state.focus===-1?1:0,state.accurate);
     cameraPose(dt);
+    pose.hideOrbits=hideOrbits||pose.solarOverview;
     objects[5].u.stormStudy.value=state.storm;
     kuiper(state.days,state.cosmic?pose.belt*.88:state.outer?(1-pose.isolation)*.88:0,state.profile,state.physical?flightAU:AU);
     objects.forEach(updateBody);
@@ -1608,7 +1617,7 @@ async function run(){
   function frame(now){
     const dt=last?Math.min(.12,(now-last)/1000):0;
     last=now;
-    orbitVisibility=tourVisibilityAt(state.cosmic&&trip.touring&&!proxima.active,now);
+    tourVisibilityAt(state.cosmic&&trip.touring&&!proxima.active,now);
     if(proxima.active){
       if(state.playing){
         timeline.advance();
@@ -1750,7 +1759,7 @@ async function run(){
     }
     ui.updateDate();
   }
-  const locationPreset=new Map([['shanghai',[121.49,31.237]],['beijing',[116.39,39.91]],['guangzhou',[113.32,23.11]]]).get(city);
+  const locationPreset=new Map([['shanghai',shanghai],['beijing',[116.39,39.91]],['guangzhou',[113.32,23.11]]]).get(city);
   const lunarPreset=params.get('moon');
   const satellite=moons.list.find(m=>m.en.toLowerCase()===lunarPreset?.toLowerCase()&&m.id>MOON);
   const previewDay=Math.floor(state.days+.5)-.5;
@@ -1777,7 +1786,7 @@ async function run(){
   }
   if(locationPreset){
     draw(0,false,true);pose=null;
-    const b=objects[3],u=locationPreset[0]/360+.5,lat=locationPreset[1]*RAD;
+    const b=objects[3],u=locationPreset[0]/360+.5;
     const sun=b.pos.clone().negate().applyQuaternion(b.group.quaternion.clone().invert());
     const noon=Math.atan2(sun.z,-sun.x)/TAU;
     const night=params.get('night')==='1';
@@ -1786,8 +1795,7 @@ async function run(){
     updateLocations();
     state.daySide=!night;state.night=night;
     goTo(3,true);
-    const a=TAU*(u+b.angle+spinPhase(b,state.days-modelEpoch));
-    const dir=new T.Vector3(-Math.cos(a),Math.tan(lat)*b.flat,Math.sin(a)).normalize().applyQuaternion(b.group.quaternion);
+    const dir=cityDirection(b,state.days,locationPreset);
     yaw=Math.atan2(dir.x,dir.z)-Math.atan2(-b.pos.x,-b.pos.z);
     pitch=Math.asin(dir.y);
     zoom=goalZoom=night?1/16:1/Math.min(768,earthZoomLimit(state.profile,zoom,goalZoom));

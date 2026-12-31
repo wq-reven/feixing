@@ -8,6 +8,10 @@ function ease(t){
   return t*t*(3-2*t);
 }
 
+// Leave room for the real nearby stars and the beginning of the
+// acceleration. Use the same field width as the labels on all screens.
+export const foregroundWeight=spanLy=>ease((spanLy-52)/48);
+
 export function fillForeground({pos,light},eye,clip,density=1){
   const distance=eye.length();
   if(distance<=4.3)return 0;

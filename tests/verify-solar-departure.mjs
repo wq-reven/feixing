@@ -6,8 +6,8 @@ import {AU,pointAt,elementsAt} from '../src/astronomy/orbits.mjs';
 import {solarBodies,mapKm} from '../src/astronomy/bodies.mjs';
 import {satelliteDimensions,satelliteOrbit,satellites} from '../src/astronomy/satellites.mjs';
 import {cosmicZoom,validCosmic} from '../src/core/cosmic-zoom.mjs';
-import {solarLandmarks,polarStart} from '../src/core/solar-departure.mjs';
-import {earthFrame} from '../src/astronomy/frames.mjs';
+import {solarLandmarks,shanghaiStart} from '../src/core/solar-departure.mjs';
+import {earthFrame,earthTurns} from '../src/astronomy/frames.mjs';
 
 const file=await readFile(new URL('../assets/data/de440s.bin',import.meta.url));
 loadKernel(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
@@ -51,28 +51,33 @@ for(const [w,h] of [[1536,864],[390,844]]){
   }
   console.log(w,h,'True-scale entry and straight departure through Kuiper OK');
 }
-const earth={equator:6378.137};
+const earth={equator:6378.137,flat:solarBodies[3].flat};
 for(const [w,h] of [[1536,864],[390,844],[2560,1080]]){
   const view=cosmicZoom(),cam=new PerspectiveCamera(),axis=new Vector3();
-  for(const days of [9500,9682]){
+  for(const days of [9500,9500.5,9682]){
     const o=elementsAt(2,days);
     earth.pos=new Vector3().fromArray(pointAt(o,o.a*AU));
     earthFrame(days,cam.quaternion,axis);
+    earth.group=cam;
     view.begin(3,{dist:3,target:earth.pos,x:.61,y:.4},cam,1200,w,h,1,1);
-    polarStart(view.current,earth,axis,w,h);
+    shanghaiStart(view.current,earth,days,w,h);
     assert.ok(validCosmic(view.snapshot()));
     const p=view.frame(w,h,earth.pos,origin);
-    assert.ok(offset.subVectors(p.camera.position,earth.pos).normalize().dot(axis)<-.999999);
+    const local=offset.subVectors(p.camera.position,earth.pos).normalize().applyQuaternion(cam.quaternion.clone().invert());
+    const lon=(Math.atan2(local.z,-local.x)*180/Math.PI-earthTurns(days)*360+720)%360-180;
+    const lat=Math.atan2(local.y/earth.flat,Math.hypot(local.x,local.z))*180/Math.PI;
+    assert.ok(Math.abs(lon-121.49)<1e-6&&Math.abs(lat-31.237)<1e-6,'Wrong Shanghai map centre');
+    assert.ok(axis.clone().transformDirection(p.camera.matrixWorldInverse).y>.8,'North is not up');
     const radius=earth.equator*mapKm;
     const px=p.f*radius/Math.sqrt(p.dist*p.dist-radius*radius);
-    assert.ok(px>Math.hypot(w*.5,h*Math.max(p.y,1-p.y)),'Sky already visible at polar start');
+    assert.ok(px>Math.hypot(w*.5,h*Math.max(p.y,1-p.y)),'Sky already visible above Shanghai');
     view.toggle();
     for(let i=0;i<5*60;i++){view.advance(1/60);view.frame(w,h,earth.pos,origin)}
     assert.ok(view.frame(w,h,earth.pos,origin).dist>radius*4,'Earth failed to emerge');
   }
 }
-assert.equal(satelliteDimensions(satellites[0],earth,0).axis,2.32);
-assert.equal(satelliteDimensions(satellites[0],earth,1).axis,2.75);
+assert.equal(satelliteDimensions(satellites[0],earth,0).axis,3.5);
+assert.equal(satelliteDimensions(satellites[0],earth,1).axis,5.5);
 assert.equal(satelliteDimensions(satellites[0],earth,2).axis,384400/earth.equator);
 for(const [w,h] of [[1536,864],[390,844]]){
   for(const ortho of [false,true])for(let days=9840;days<9870;days+=2){
@@ -84,7 +89,8 @@ for(const [w,h] of [[1536,864],[390,844]]){
     const view=cosmicZoom(),rad=earth.equator*mapKm,side=Math.min(w,h);
     const factor=ortho?610:10000,f=side*2.7;
     const body={pos,rad:rad*factor};
-    const moon={orbit:l,km:1737.4,screen:{x:w*.25},pos:pos.clone().addScaledVector(vector,rad*factor*2.75/vector.length())};
+    const axis=satelliteDimensions(satellites[0],earth,ortho?1:0).axis;
+    const moon={orbit:l,km:1737.4,screen:{x:w*.25},pos:pos.clone().addScaledVector(vector,rad*factor*axis/vector.length())};
     view.begin(3,{dist:body.rad*12,skyFocal:side,target:pos,x:.57,y:.5},eye,f,w,h,1,1/factor,body,moon);
     assert.ok(validCosmic(view.snapshot()));
     let max=0;
@@ -131,8 +137,12 @@ console.log('Visible landmarks ease and continue without stopping');
 // These dates include a pair of giants, an empty outward sector, and
 // orientations close to the 180 degree seam on the approach to Centauri.
 for(const [w,h] of [[1536,864],[390,844]]){
-  for(const days of [9860.7,9894.7,10020,10102,10178.35,10511.35]){
-    const view=cosmicZoom(),cam=new PerspectiveCamera(),axis=new Vector3();
+  for(const days of [9860.7,9894.7,10020,10049.65,10102,10178.35,10511.35]){
+    let dissolves=0,outgoingSun=null;
+    const view=cosmicZoom(camera=>{
+      dissolves++;
+      outgoingSun=origin.clone().project(camera);
+    }),cam=new PerspectiveCamera(),axis=new Vector3();
     const worlds=solarBodies.map((body,i)=>{
       const equator=body.km/Math.cbrt(body.flat||1);
       const orbit=i&&elementsAt(i-1,days);
@@ -146,7 +156,8 @@ for(const [w,h] of [[1536,864],[390,844]]){
     const frame=()=>view.frame(w,h,earth.pos,origin,earth.pos,worlds);
     earthFrame(days,cam.quaternion,axis);
     view.begin(3,{dist:3,target:earth.pos,x:.5,y:.47},cam,1200,w,h,1,1);
-    polarStart(view.current,earth,axis,w,h);
+    earth.group=cam;
+    shanghaiStart(view.current,earth,days,w,h);
     frame();
     const route=view.current.departure.route;
     if(days===9860.7)assert.deepEqual(route,[4,5]);
@@ -156,38 +167,82 @@ for(const [w,h] of [[1536,864],[390,844]]){
     const targets=[moon,...route.map(i=>worlds[i])];
     const visible=new Map(targets.map(body=>[body,0]));
     const orientation=new Quaternion(),v=new Vector3();
-    let sunlight=0;
+    let sunlight=0,slowSun=0,wideLens=0,firstPass=0,previousField=0;
+    const fields=[];
     view.toggle();
-    for(let n=0;n<3000&&view.current.level<3.12;n++){
+    for(let n=0;n<3600&&view.current.level<3.12;n++){
       const p=frame(),eye=p.camera.position;
       assert.ok(Number.isFinite(eye.length())&&eye.distanceTo(earth.pos)>earth.rad);
-      if(n)assert.ok(orientation.angleTo(p.camera.quaternion)<.017,'Sudden turn on the way to the stars');
+      const turn=orientation.angleTo(p.camera.quaternion);
+      if(outgoingSun){
+        const sun=origin.clone().project(p.camera);
+        assert.ok(!p.belt&&p.level>=2.32&&p.level<2.34,'Sky change must follow the belt');
+        assert.ok(Math.hypot((sun.x-outgoingSun.x)*w/2,(sun.y-outgoingSun.y)*h/2)<.5,'Sun moved across dissolve');
+        outgoingSun=null;
+      }else if(n)assert.ok(turn<(p.solarShot?.017:1e-6),'Unexpected turn on the way to the stars');
       orientation.copy(p.camera.quaternion);
       if(p.level<=2)assert.ok(eye.dot(earth.pos)>earth.pos.lengthSq()*.88,'Crossed the Sun');
+      if(p.belt>.15){
+        const up=v.set(0,1,0).transformDirection(p.camera.matrixWorldInverse);
+        assert.ok(Math.abs(up.x)<.02&&Math.abs(up.y)>.96,'Kuiper belt rolled out of the horizontal plane');
+      }
       if(p.level<1){
         assert.ok(Math.abs(p.skyFocal-p.f)<1e-6);
+        // Ground scale includes the change in focal length. The city
+        // should recede gently before the larger regional view speeds up.
+        if(n<=16*30){
+          const field=(eye.distanceTo(earth.pos)-earth.rad)/p.f;
+          if(previousField){
+            const rate=30*Math.log(field/previousField);
+            assert.ok(rate>=-1e-6&&rate<.41,'Shanghai pullback too fast or reversed');
+          }
+          if(n%(4*30)===0)fields.push(field);
+          previousField=field;
+        }
         const sun=v.copy(origin).project(p.camera);
-        if(p.flyby===moon&&Math.abs(sun.x)<1&&Math.abs(sun.y)<1&&sun.z<1)sunlight+=1/30;
+        if(p.flybyChapter==='sun'&&Math.abs(sun.x)<1&&Math.abs(sun.y)<1&&sun.z<1){
+          assert.ok(eye.distanceTo(moon.pos)>moon.rad*100);
+          if(!sunlight)assert.ok(n/30>21&&n/30<23,'Shanghai ascent duration');
+          sunlight+=1/30;
+          if(turn<.003)slowSun+=1/30;
+        }
+        if(p.flybyTime>10){
+          wideLens||=p.f;
+          assert.ok(Math.abs(p.f-wideLens)<1e-6,'Lens changed during the lunar or planetary pass');
+        }
+        if(p.flyby===moon){
+          firstPass||=n/30;
+          if(eye.distanceTo(moon.pos)<moon.rad*12){
+            const diameter=2*p.f*earth.rad/eye.distanceTo(earth.pos);
+            assert.ok(diameter<Math.min(w,h)*.055,'Magnified Earth near the Moon');
+          }
+        }
         for(const body of targets){
           const range=eye.distanceTo(body.pos)/body.rad;
           assert.ok(range>(body.en==='Saturn'?3.5:2.1),'Unsafe approach to '+body.en);
-          if(body===moon&&n<13*30)assert.ok(range>9,'Repeated lunar approach');
+          if(body===moon&&p.flybyTime<19)assert.ok(range>9,'Repeated lunar approach');
           const centre=v.copy(body.pos).project(p.camera);
           if(p.flyby===body&&Math.abs(centre.x)<1&&Math.abs(centre.y)<1&&centre.z<1&&range<11)
             visible.set(body,visible.get(body)+1/30);
         }
       }
-      if(n===16*30){
+      if(n===6*30||n===28*30||n===36*30){
         const at=eye.clone();
+        assert.ok(validCosmic(view.snapshot()));
         view.toggle();view.advance(.05);
         assert.ok(frame().camera.position.distanceTo(at)<1e-8,'Pause changed the flyby');
         view.toggle();
       }
       view.advance(1/30);
     }
-    assert.ok(sunlight>4,'The Sun disappeared during the lunar pass');
+    assert.ok(sunlight>2.5&&slowSun>2,'Missing slow solar reveal');
+    assert.equal(dissolves,1,'Expected a single sky dissolve');
+    assert.ok(fields[1]/fields[0]<1.7);
+    for(let j=2;j<fields.length;j++)
+      assert.ok(fields[j]/fields[j-1]>fields[j-1]/fields[j-2],'Climb should accelerate gradually');
+    assert.ok(firstPass>33&&firstPass<35,'Lunar pass timing');
     for(const [body,time] of visible)assert.ok(time>1.8,body.en+' close-up too short: '+time);
     assert.ok(view.current.level>3);
   }
-  console.log(w,h,'Polar launch, Sun, true lunar/planet passes and continuous Oort handoff OK');
+  console.log(w,h,'Gentle Shanghai climb, Sun, fixed-lens lunar and planet passes and continuous Oort handoff OK');
 }

@@ -148,7 +148,7 @@ export async function createResources(renderer,initial,redraw){
     if(profile.id!=='low'){
       if(iceView)need('polar_ice');
       if(focus>0&&focus<objects.length||passing&&pose.flybyTime>5)need('glare');
-      if(focus===MOON||moonView||passing&&pose.flybyTime>7&&pose.flybyTime<21)need('lunar','lunar_slope');
+      if(focus===MOON||moonView||pose.flybyChapter==='pair')need('lunar','lunar_slope');
       if(focus>MOON)need('granules','convection','glare');
       if(focus>=4&&focus<objects.length)need('granules');
       objects.forEach((b,i)=>{

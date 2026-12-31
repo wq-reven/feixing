@@ -6,6 +6,9 @@ import {AU,AU_KM} from '../astronomy/orbits.mjs';
 import {solarBodies} from '../astronomy/bodies.mjs';
 const $=id=>document.getElementById(id);
 const {smoothstep}=MathUtils;
+// HYG catalogue row and the field width in light years at which the
+// moving shot clears enough space to name Sirius, Procyon and Epsilon Eridani.
+const featuredStars=new Map([[8,10.2],[20,12.8],[12,16]]);
 const ly=d=>d.toFixed(d<10?2:1)+' 光年';
 const farDistance=d=>d>=1e8?+(d/1e8).toFixed(2)+' 亿光年':(d/10000).toFixed(d>=1e6?0:1)+' 万光年';
 const updateText=(node,s)=>{if(node.textContent!==s)node.textContent=s};
@@ -46,7 +49,7 @@ function groupRuler(pins){
 
 export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,visitProxima,visitCore){
   const title=$('tripTitle'),dock=$('tripControls'),pins=$('galaxyPins'),rail=$('tripStops');
-  const playButton=$('tripPlay'),icon=playButton.querySelector('use');
+  const playButton=$('tripPlay'),icon=playButton.querySelector('use'),startButton=$('cosmosStart');
   const measure=document.createElement('section');
   const rulerButton=$('tripMeasure');
   rulerButton.onclick=()=>{
@@ -87,7 +90,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     return button;
   });
   rail.style.setProperty('--stops',stages.length);
-  playButton.onclick=play;
+  startButton.onclick=playButton.onclick=play;
   const pace=$('tripPace');
   pace.onclick=()=>{
     const speed=zoom.cyclePace();
@@ -104,7 +107,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     localKey=key;
     dock.hidden=hidden;
     closeButton.hidden=!playing;
-    dock.dataset.stage=state.focus<0?'solarMap':'localView';
+    dock.dataset.stage=state.focus<0?'solarMap':state.focus===0?'solarClose':'localView';
     const verb=playing?'暂停镜头':'从当前视角播放';
     playButton.title=verb;
     playButton.setAttribute('aria-label',verb);
@@ -120,6 +123,7 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
   function show(on){
     if(visible===on)return;
     visible=on;
+    startButton.hidden=true;
     title.hidden=pins.hidden=rulerButton.hidden=!on;
     dock.hidden=false;closeButton.hidden=!on;
     status=localKey='';
@@ -137,27 +141,36 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const stage=nearCore?6:pose.stage===3&&!zoom.current.free&&level>3.02?4:pose.stage;
     const target=pose.galaxyTarget&&[...model.companions,...model.landmarks].find(item=>item.id===pose.galaxyTarget);
     const detail=target&&span/LY<target.radius*8?target:null;
-    const passage=stage===4&&pose.environmentSpan>260*LY;
+    const distance=pose.environmentSpan/LY;
+    const passage=stage===4&&distance>=30;
+    const triplePos=distance>.28&&distance<183&&model.names.get(0)?.pos;
+    const triplePoint=triplePos&&model.project(triplePos.x,triplePos.y,triplePos.z,camera);
+    const inFrame=triplePoint&&triplePoint[0]>=0&&triplePoint[0]<=w&&triplePoint[1]>=0&&triplePoint[1]<=h;
+    const stellarTitle=stage===4&&!zoom.current.free&&distance<10&&inFrame?'三体':
+      zoom.touring&&level>=2.86&&distance<10?'太阳':null;
     const between=level>8.12&&stage===8;
     const remoteWeb=stage===11&&pose.fieldMpc>850;
+    const sunlight=pose.flybyChapter==='sun';
     const passing=pose.flyby?.group.visible&&pose.flyby.depth>pose.flyby.rad?pose.flyby:null;
     const landmark=passing??pose.landmark;
-    const polar=zoom.current.departure?.polar;
-    const abovePole=polar&&stage===0&&span<.0001&&(pose.flybyTime??0)<8&&!zoom.current.free;
-    const lunar=pose.flybyTime!==undefined?pose.flybyTime>9.6&&stage===0:
+    const start=zoom.current.departure;
+    const ready=start?.city==='shanghai'&&pose.level===0&&!zoom.current.free&&!zoom.playing;
+    if(startButton.hidden===ready)startButton.hidden=!ready;
+    const launchName=start?.city==='shanghai'?'上海':start?.polar?'南极大陆':null;
+    const aboveStart=launchName&&stage===0&&span<.0001&&(pose.flybyTime??0)<(start.polar?8:3.1)&&!zoom.current.free;
+    const lunar=pose.flybyChapter?pose.flybyChapter==='pair':
       pose.departure===3&&stage===0&&(pose.lunarDeparture?pose.dist>pose.lunarDeparture:span>.0013);
-    const titleKey=landmark?'pass-'+landmark.en:abovePole?'antarctica':lunar?'earthMoon':remoteWeb?'remoteWeb':detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage;
+    const titleKey=stellarTitle??(landmark?'pass-'+landmark.en:aboveStart?launchName:sunlight?'sunlight':lunar?'earthMoon':remoteWeb?'remoteWeb':detail?detail.id:close?'blackhole':nearCore?'nucleus':pose.iceDetail?'ice':passage?'passage':between?'between':stage);
     const measuring=zoom.current.measuring===true;
     cmb.update(pose.fieldMpc,measuring);
     proximaPoint=null;
     hitAreas.length=0;
     const tiny=w<700||h<=500;
-    const distance=pose.environmentSpan/LY;
     const solarFade=1-smoothstep(span,119,260);
     const entry=state.uniformTrip?smoothstep(level,.09,.18):state.accurate?smoothstep(level,.26,.39):smoothstep(level,.73,.92);
     const names=$('labels');
     names.style.opacity=String(solarFade*entry);
-    names.hidden=solarFade*entry<.01||!!zoom.current.free?.deep;
+    names.hidden=pose.solarOverview||solarFade*entry<.01||!!zoom.current.free?.deep;
     if(titleKey!==last){
       last=titleKey;
       const solar=zoom.current.source===0;
@@ -171,10 +184,10 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         between?['between','星系际空间','穿过邻近星系群 · 距离从太阳量起']:
         stage===0&&solar?['sun','太阳','直径约 139 万公里 · 日心距离与天体同一比例']:
         stage===0&&origin?[origin.en.toLowerCase(),origin.name,'天体直径与轨道使用同一比例']:stages[stage];
-      title.firstElementChild.textContent=landmark?landmark.name:abovePole?'南极大陆':lunar?'地月系':name;
+      title.firstElementChild.textContent=stellarTitle??(landmark?landmark.name:aboveStart?launchName:sunlight?'太阳':lunar?'地月系':name);
       title.lastElementChild.textContent=description;
       dock.dataset.stage=detail||nearCore?titleKey:stage===0&&solar?'sun':stages[stage][0];
-      const startName=solar?'太阳':polar?'南极大陆':origin?.name??'地球';
+      const startName=solar?'太阳':launchName??origin?.name??'地球';
       buttons[0].setAttribute('aria-label',startName);
       buttons[0].firstElementChild.textContent=startName;
       for(const [i,button] of buttons.entries())button.setAttribute('aria-current',String(i===stage));
@@ -220,8 +233,6 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     }
     const core=project(0,0,-R0),sunPoint=project();
     // Keep the two leaders apart as Centauri passes close to the Sun.
-    const triplePos=stage===4&&model.names.get(0)?.pos;
-    const triplePoint=triplePos&&project(triplePos.x,triplePos.y,triplePos.z);
     const pair=sunPoint&&triplePoint&&Math.hypot(sunPoint[0]-triplePoint[0],sunPoint[1]-triplePoint[1])<(tiny?38:72);
     const group=smoothstep(level,7.44,7.82);
     const home=1-smoothstep(level,8.02,8.17);
@@ -232,15 +243,16 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       if(!measuring)sub='';
       const [x,y]=pos;
       const top=h<=500?55:w<=700?137:93,bottom=h-(h<=500?56:w<=700?145:107);
-      if(x<0||x>w||y<top-10||y>bottom+10)return;
+      if(x<0||x>w||y<0||y>h||id!=='star0'&&(y<top-10||y>bottom+10))return;
       const sun=kind==='solarMark',arm=kind==='armLabel';
       const width=arm?90:kind==='external'||kind==='milestone'?tiny?84:110:sub&&sun?tiny?104:138:tiny?75:91;
       const height=sub.includes('\n')?52:sub?tiny?33:37:21;
-      const reach=kind==='external'?Math.max(tiny?17:28,radius*.86+9):sun?tiny?22:35:arm?0:kind==='nucleus'?tiny?26:52:(tiny?14:26)+radius;
+      let reach=kind==='external'?Math.max(tiny?17:28,radius*.86+9):sun?tiny?22:35:arm?0:kind==='nucleus'?tiny?26:52:(tiny?14:26)+radius;
+      if(id==='star0')reach=Math.max(reach,(top-y+1)/.63,(y-bottom+1)/.63);
       let drop=id==='lmc'&&w<h?-1:sun&&core&&distance>27000?y<core[1]?-1:1:y<h*.5?-1:1;
       if(pair&&(sun||id==='star0'))drop=(sun?1:-1)*(sunPoint[1]<triplePoint[1]?-1:1);
       const choices=arm?[[0,0]]:[[side,drop],[-side,drop],[side,-drop],[-side,-drop],[side,0],[-side,0]];
-      if(kind==='external')choices.push([0,drop],[0,-drop]);
+      if(kind==='external'||id==='star0')choices.push([0,drop],[0,-drop]);
       for(const [sign,direction] of choices){
         const dx=sign*reach-(sign<0?width:sign?0:width*.5);
         const dy=direction*(reach*.63+height*.5)-height*.5;
@@ -292,9 +304,10 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
     const local=smoothstep(level,6.21,6.66);
     const location=measuring&&full>.46?(tiny&&local<.55?'猎户座旋臂\n':'')+'距银心约 2.66 万光年':'';
     const left=core&&sunPoint&&sunPoint[0]<core[0]&&distance>27000&&!(w<h&&local>.3);
-    if(zoom.current.source===3&&state.uniformTrip&&moon.onScreen&&span<.055)
+    if(!pose.solarOverview&&zoom.current.source===3&&state.uniformTrip&&moon.onScreen&&span<.055)
       label('moon',[moon.screen.x,moon.screen.y],'月球','',smoothstep(span,.00038,.0016)*(1-smoothstep(span,.019,.055)),'milestone');
-    label('sun',pose.sunCovered?null:sunPoint,'太阳',location,smoothstep(span,213,620)*pose.sunMarkerWeight,'solarMark',left?-1:1);
+    const sunOpacity=pose.solarOverview?1:smoothstep(span,213,620);
+    label('sun',pose.sunCovered?null:sunPoint,'太阳',location,sunOpacity*pose.sunMarkerWeight,'solarMark',left?-1:1);
     if(core&&pose.galaxyLabelWeight>0){
       // Keep the caption and its short leader outside the resolved disc.
       const radius=50000*pose.f/core[2];
@@ -340,7 +353,8 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         if(seen.has(id)&&++count>=(tiny?3:small?5:6))break;
       }
     }
-    const nearby=smoothstep(distance,4.8,14)*(1-smoothstep(distance,42,183));
+    const nearby=smoothstep(distance,9.6,14);
+    const fadeNames=1-smoothstep(distance,26,30);
     if(state.names&&pose.fieldMpc>8){
       const mpc=pose.fieldMpc;
       const far=smoothstep(mpc,190,310);
@@ -360,7 +374,11 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
         if(seen.has(id)&&++count>=(tiny?4:8))break;
       }
     }
-    const triple=smoothstep(distance,3.98,4.45)*(1-smoothstep(distance,6.55,9.6));
+    // Match the catalogue shader's depth fade, including an off-axis
+    // manual pullback where the Sun may already be behind the observer.
+    const z=triplePoint?triplePoint[2]/distance:0;
+    const triple=smoothstep(distance,.28,3)*smoothstep(z,.001,.032)*
+      (1-smoothstep(z,1.75,6))*(1-smoothstep(distance,8,10.2));
     for(const {id,name,distance:range,pos} of milestones){
       const ratio=distance/range;
       const opacity=smoothstep(ratio,.55,1.6)*(1-smoothstep(ratio,4.8,8.6));
@@ -368,16 +386,21 @@ export function tripInterface(zoom,model,state,select,play,exit,scaleBy,redraw,v
       label(id,project(pos.x,pos.y,pos.z),name,'约 '+Math.round(range).toLocaleString('en-US')+' 光年',
         opacity,'milestone',pos.x<0?-1:1);
     }
-    if((nearby>0||triple>0)&&sunPoint)for(const [i,name] of model.names){
-      if(i!==0&&!nearby)continue;
+    if(fadeNames>0&&(nearby>0||triple>0))for(const [i,name] of model.names){
+      const cue=featuredStars.get(i);
+      if(i!==0&&(!nearby||!sunPoint||zoom.touring&&!cue))continue;
       const {x,y,z}=name.pos;
       const pt=i===0&&triplePos?triplePoint:project(x,y,z);
       if(!pt)continue;
       // Let a foreground star clear the edge before identifying it.
       // The optional distance is always relative to the Sun.
-      const range=name.pos.length(),depth=pt[2]/sunPoint[2];
+      const range=name.pos.length(),depth=sunPoint?pt[2]/sunPoint[2]:1;
       const pass=smoothstep(pt[2]/range,tiny?.34:.18,tiny?.62:.42)*(1-smoothstep(depth,.55,.77));
-      const alpha=Math.max(i===0?triple:0,.9*pass,nearby*smoothstep(distance,range*.7,range*1.8));
+      // Reveal one name at a time in the slow pan. Outside playback
+      // the map retains all selectable nearby stars, including Proxima.
+      const alpha=fadeNames*(zoom.touring?
+        (i===0?triple:smoothstep(distance,cue,cue*1.15)):
+        Math.max(i===0?triple:0,.9*pass,nearby*smoothstep(distance,range*.7,range*1.8)));
       const clearance=i===0&&pair&&tiny?22:(tiny?12:18)*(1-smoothstep(depth,.23,.68));
       if(i===0&&alpha>.2)proximaPoint=pt;
       const distanceLabel=i===0?'比邻星 '+ly(range):ly(range);

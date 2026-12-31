@@ -61,11 +61,17 @@ assert.ok(Math.abs(sirius.length()/(LY*AU)-8.60)<.02);
 let crossing;
 for(const fps of [24,60,120]){
   observer.seek(3,true);observer.toggle();
-  let far,delta=0,entry,exit;
+  let far,delta=0,entry,exit,lastProxima,peakSpeed=0;
   const entered=new Map();
-  for(let i=0;i<fps*7;i++){
+  for(let i=0;i<fps*18;i++){
     observer.advance(1/fps);
     const view=observer.frame(width,height,earth,origin).camera;
+    const pin=proxima.clone().project(view);
+    if(pin.z<1&&Math.abs(pin.x)<1&&Math.abs(pin.y)<1){
+      if(lastProxima)peakSpeed=Math.max(peakSpeed,fps*Math.hypot(
+        (pin.x-lastProxima.x)*width/2,(pin.y-lastProxima.y)*height/2));
+      lastProxima=pin;
+    }
     for(const star of [proxima,sirius]){
       if(entered.has(star))continue;
       const projected=star.clone().applyMatrix4(view.matrixWorldInverse);
@@ -83,14 +89,15 @@ for(const fps of [24,60,120]){
     }
     delta=Math.max(delta,Math.abs(pt.x-far.clone().project(view).x));
     exit=pt.x;
-    if((i+1)===fps*5){
+    if((i+1)===fps*13){
       if(crossing)assert.ok(crossing.distanceTo(pt)<1e-6,'frame rate must not change the stellar track');
       crossing=pt.clone();
     }
   }
-  assert.ok(entered.get(proxima)<1&&entered.get(sirius)>3,
+  assert.ok(entered.get(proxima)>1.5&&entered.get(proxima)<3&&entered.get(sirius)>8&&entered.get(sirius)<13,
     'The Proxima system should enter before Sirius at '+fps+' fps');
-  assert.ok(entry<-.6&&exit>.2&&delta>.8,'visible edge entry and parallax at '+fps+' fps');
+  assert.ok(peakSpeed<height*.55,'Proxima entered too quickly at '+fps+' fps');
+  assert.ok(entry<-.55&&Math.abs(exit)<.16&&delta>.55,'Edge entry and gentle parallax at '+fps+' fps');
 }
 assert.ok(crossing);
 assert.ok(at(6).target.clone().normalize().angleTo(galacticCenter)<1e-6);
@@ -117,7 +124,7 @@ observer.wheel(1.09);observer.advance(.04);
 assert.ok(observer.current.level>turning,'wheel must interrupt a longer zoom at the current position');
 observer.seek(2);observer.advance(.04);observer.toggle();
 assert.ok(!observer.moving,'pause should work between any two stops');
-assert.equal(tourDuration,199);
+assert.equal(tourDuration,217);
 for(const speed of [1,.5,2]){
   observer.seek(0,true);observer.toggle();
   assert.equal(observer.pace,speed);
@@ -125,10 +132,10 @@ for(const speed of [1,.5,2]){
   while(observer.moving&&i<(tourDuration+1)*60/speed){
     observer.advance(1/60);i++;
     const seconds=i*speed/60;
-    if(seconds<66||seconds>85)continue;
+    if(seconds<84||seconds>103)continue;
     const {level,span}=observer.frame(width,height,earth,origin);
-    if(seconds===66||seconds===77||seconds===85){
-      assert.ok(Math.abs(level-(seconds===66?5:seconds===77?6:7))<1e-5,'wrong galactic waypoint at '+seconds);
+    if(seconds===84||seconds===95||seconds===103){
+      assert.ok(Math.abs(level-(seconds===84?5:seconds===95?6:7))<1e-5,'wrong galactic waypoint at '+seconds);
     }
     // Check the on-screen scale, including frames on either side of the
     // former pauses. A non-zero timeline step can still hide a long ease.

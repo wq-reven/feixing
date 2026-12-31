@@ -35,8 +35,8 @@
   <symbol id="reset" viewBox="0 0 24 24"><path d="M3.3 10.35a9 9 0 1 1 1.4 6.9M3 4.8v5.9h5.8"/></symbol>
   <symbol id="slower" viewBox="0 0 24 24"><path d="m11 6-6 6 6 6m8-12-6 6 6 6"/></symbol>
   <symbol id="faster" viewBox="0 0 24 24"><path d="m13 6 6 6-6 6M5 6l6 6-6 6"/></symbol>
-  <symbol id="play" viewBox="0 0 24 24"><path d="M7 5.3q0-1.6 1.46-.76L20 11.19q1.4.81 0 1.62L8.46 19.46Q7 20.3 7 18.7Z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="5.8" y="4.5" width="4.3" height="15" rx="1.4"/><rect x="13.9" y="4.5" width="4.3" height="15" rx="1.4"/></g></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 5.3q0-1.6 1.46-.76L20 11.19q1.4.81 0 1.62L8.46 19.46Q7 20.3 7 18.7Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><rect x="5.8" y="4.5" width="4.3" height="15" rx="1.4"/><rect x="13.9" y="4.5" width="4.3" height="15" rx="1.4"/></symbol>
   <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></symbol>
   <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.7"/><path d="m17.2 6.8-3 7.4-7.4 3 3-7.4Z"/><path d="m9.8 9.8 4.4 4.4 3-7.4Z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="asteroids" viewBox="0 0 24 24"><path d="m3 11 4-5 6 1 3 5-2 6-6 1-5-4Z"/><path d="m7 6 2 5-6 4m13-3-7-1 5 7" opacity=".6"/><circle cx="19" cy="5" r="2"/><circle cx="20" cy="17" r="1.2"/></symbol>
@@ -65,6 +65,9 @@
       <i aria-hidden="true"></i>宇宙微波背景<span>WMAP 全天图</span>
     </button>
   </div>
+  <button id="cosmosStart" type="button" title="开始穿行 (Z)" aria-keyshortcuts="Z" hidden>
+    <svg aria-hidden="true"><use href="#play"/></svg>开始
+  </button>
   <div id="weatherPin" aria-hidden="true" hidden></div>
   <div id="marsReference" hidden aria-hidden="true"><span>火星直径参考</span></div>
 </main>
@@ -110,7 +113,7 @@
   </div>
   <div id="tripTitle" hidden><strong></strong><small></small></div>
   <nav aria-label="画面设置">
-    <button id="cosmos" data-mode="cosmos" aria-label="宇宙模式" title="宇宙模式 · 回到南极大陆起点"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4"/><ellipse cx="12" cy="12" rx="11.2" ry="3.7" transform="rotate(-34 12 12)"/><circle cx="6" cy="14" r="1.45" fill="currentColor"/></svg><span>宇宙模式</span></button>
+    <button id="cosmos" data-mode="cosmos" aria-label="宇宙模式" aria-pressed="false" title="宇宙模式 · 从上海出发"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4"/><ellipse cx="12" cy="12" rx="11.2" ry="3.7" transform="rotate(-34 12 12)"/><circle cx="6" cy="14" r="1.45" fill="currentColor"/></svg><span>宇宙模式</span></button>
     <button id="orbits" aria-label="轨迹" title="显示或隐藏轨迹 (O)" aria-pressed="true"><svg><use href="#orbit"/></svg><span>轨迹</span></button>
     <button id="names" aria-label="标注" title="显示或隐藏标注 (L)" aria-pressed="true"><svg><use href="#tag"/></svg><span>标注</span></button>
     <button id="tripMeasure" class="icon" hidden aria-label="标尺与距离" title="显示或隐藏标尺与距离" aria-pressed="false"><svg><use href="#ruler"/></svg></button>
@@ -288,8 +291,8 @@
   <p><a href="?explore=sun">从太阳出发</a> · <a href="?explore=galaxy">从地球出发</a> · <a href="?explore=stars">穿过附近恒星</a> · <a href="?view=oort">奥尔特云</a> · <a href="?view=nearby">近邻恒星</a> · <a href="?view=orion">猎户座旋臂</a> · <a href="?view=galaxy">完整银河系</a> · <a href="?view=local">银河系近邻</a> · <a href="?view=group">本星系群</a> · <a href="?view=virgo">室女座星系团</a></p>
   <p>经过<a href="?view=laniakea">拉尼亚凯亚超星系团</a>和<a href="?view=web">近邻宇宙网</a>后，<a href="?explore=universe">继续拉远 30 秒</a>到达<a href="?view=universe">可观测宇宙</a>。今天的直径约 930 亿光年，圆形轮廓表示我们的观测范围。巡天范围外的丝状结构为模拟，内层球面按天球方向投影 <a href="?view=cmb">WMAP 微波背景全天图</a>。拖动球面可以换角度，点开全天图可查看温差。</p>
   <p><a href="?explore=group">从银河系近邻出发</a>，或<a href="?explore=virgo">从本星系群飞往室女座星系团</a>。在星系旁的名称上滚动可拉近观察。也可直接转动查看<a href="?view=m31">仙女座星系</a>、<a href="?view=m33">三角座星系</a>、<a href="?view=lmc">大麦哲伦星云</a>和<a href="?view=smc">小麦哲伦星云</a>。</p>
-  <p>点击右上角的「宇宙模式」，镜头会停在<a href="?view=cosmos">南极大陆</a>。按 Z 或点播放，镜头从冰原拉远，转向阳光，近距离掠过月球和沿途行星。路线按出发时的星位选择。点第一个刻度回到冰原。南极极夜时冰面较暗。</p>
-  <p>穿行时只保留顶部文案。移动鼠标或轻触画面可唤回控件和标注，暂停时保持显示。按 L 或点「标注」可切换星名，按 F 可切换全屏。标尺默认收起，点右上角的直尺图标可查看距离、标尺和十倍缩放按钮。恒星旁的光年数从太阳量起，光晕和运动拖影是镜头效果。</p>
+  <p>点击右上角的「宇宙模式」，镜头停在<a href="?view=cosmos">上海上空</a>。点画面中央的「开始」或按 Z，镜头从上海缓缓升起，转向太阳后放慢，再掠过月球，飞向外侧行星。路线按出发时的星位选择。点第一个刻度回到上海，再点「宇宙模式」退出并返回太阳系全景。</p>
+  <p>穿行时隐藏轨道，拉远到太阳系和柯伊伯带时只标注太阳。退出穿行后沿用原来的轨道设置。移动鼠标或轻触画面可唤回控件和标注。按 L 或点「标注」可切换星名。开启标注时，「三体」随星点出现。按 F 可切换全屏。标尺默认收起，点右上角的直尺图标可查看距离、标尺和十倍缩放按钮。恒星旁的光年数从太阳量起，光晕和运动拖影是镜头效果。</p>
   <p>从行星特写开始穿行，镜头沿起点一侧后退。月球和行星的位置随日期变化，进入画面时可能短暂缓速。小于一个像素的行星以反光点显示，光晕大小不表示直径。</p>
   <p>在<a href="?view=nearby">附近恒星</a>中对准比邻星光点或星名向前滚动，或以它为中心张开双指，三颗恒星会逐渐分开。反向缩放可沿原路退回星图，继续拉远可看全银河系。也可以直接点星名<a href="?explore=proxima">飞入三体模拟</a>。</p>
   <p>三体全景中的金色光点是太阳。对准它放大或点「太阳」可飞回太阳系，按 G 可转向太阳。这段虚构模拟与太阳系共用日期、时间流速和暂停状态。想看到明显的轨道运动，可将流速调至「3 天 / 秒」。</p>

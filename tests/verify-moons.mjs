@@ -14,7 +14,7 @@ for(const m of satellites){
   for(const mode of [0,1]){
     const dims=satelliteDimensions(m,b,mode);
     assert.ok(dims.axis*(1-m.e)-dims.radius>(m.parent===6?2.34:m.parent===7?2.02:1));
-    assert.equal(dims.axis,m.displayAxis);
+    assert.equal(dims.axis,m.parent===3&&mode===1?5.5:m.displayAxis);
     const o=satelliteOrbit(m,15237);
     assert.ok(Math.abs(Math.hypot(...pointAt(o,1))-(1-m.e*Math.cos(o.E)))<1e-9);
     const p=pointAt(satelliteOrbit(m,m.period),1);

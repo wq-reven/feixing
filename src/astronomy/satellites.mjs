@@ -7,7 +7,7 @@ import {hasEphemeris,preciseOrbit} from './ephemeris.mjs';
 // and two illustration dimensions in equatorial radii of the parent.
 const tables={
   3:[
-    ['月球','Moon',1737.4,384400,27.321661,.0554,5.16,125.08,318.15,135.27,2.32,null,'#ede7d8']
+    ['月球','Moon',1737.4,384400,27.321661,.0554,5.16,125.08,318.15,135.27,3.5,null,'#ede7d8']
   ],
   4:[
     ['火卫一','Phobos',11.08,9375,.31891,.015,1.1,169.2,216.3,189.7,1.64,.075,'#bb9f8a'],
@@ -48,9 +48,8 @@ export const moonCount=parent=>tables[parent]?.length||0;
 export function satelliteDimensions(m,b,scale){
   const physicalRadius=m.km/b.equator;
   return {
-    // Compare diameters with a slightly wider lunar baseline. True AU
-    // views and flights still use the uncompressed ephemeris axis.
-    axis:scale===2?m.axisKm/b.equator:scale===1&&m.parent===3?2.75:m.displayAxis,
+    // Only the two illustrated Earth views compress the lunar orbit.
+    axis:scale===2?m.axisKm/b.equator:scale===1&&m.parent===3?5.5:m.displayAxis,
     radius:scale===0&&m.displayRadius?m.displayRadius:physicalRadius
   };
 }

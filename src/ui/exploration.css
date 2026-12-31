@@ -5,7 +5,7 @@
 .modeTabs button[aria-expanded=true]{background:#ffffff0c;color:var(--amber);box-shadow:inset 0 0 0 1px #ffcf811a}
 #exploreList{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #exploreList button{height:46px;font-size:13px}
-header #cosmos{color:var(--amber)}
+header #cosmos[aria-pressed=true]{color:var(--amber);background:#edc68b20;box-shadow:inset 0 0 0 1px #efc68c42}
 @media(max-width:1510px){
   header nav :is(#orbits,#names) span{display:none}
 }

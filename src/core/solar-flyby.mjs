@@ -7,8 +7,36 @@ import {skyFocal} from './sky.mjs';
 const moon=PLUTO+1;
 const {smoothstep,lerp}=MathUtils;
 const xAxis=new Vector3(1,0,0),yAxis=new Vector3(0,1,0),zAxis=new Vector3(0,0,1);
-const approach=14,between=13,exit=13;
+const up=new Vector3(),roll=new Quaternion();
+// The Kuiper belt lies in the XZ plane. Align its projected pole with
+// screen vertical by the shorter roll, without changing the sight line.
+export function levelKuiper(view){
+  up.copy(yAxis).applyQuaternion(roll.copy(view).invert());
+  const angle=Math.atan2(up.y<0?up.x:-up.x,Math.abs(up.y));
+  return view.multiply(roll.setFromAxisAngle(zAxis,angle));
+}
+const sunArrival=9.8,sunHold=12,approach=21.5,between=13,exit=13;
 export const flybyDuration=route=>approach+between*route.length+exit;
+
+// Drive the existing camera path more slowly over Shanghai. Keep the
+// lens, climb and first turn on the same clock so the ground can't fall
+// away faster than the camera rises. Reach normal pace at the Sun.
+const climbRate=t=>lerp(.28,1,Math.min(1,t/sunArrival)**2);
+export function flybyStep(departure,elapsed,dt){
+  const scale=18/flybyDuration(departure.route);
+  const t=elapsed/scale;
+  if(departure.city==='shanghai'&&t<sunArrival){
+    // Sample the midpoint for consistent timing at 0.5x, 1x and 2x.
+    return dt*scale*climbRate(t+.5*dt*climbRate(t));
+  }
+  return dt*lerp(scale,1,smoothstep(elapsed,18,22));
+}
+
+// Ease in and out of a long turn without a fast mid-shot whip at new Moon.
+function pan(t,start,end){
+  const u=MathUtils.clamp((t-start)/(end-start),0,1);
+  return (u<.2?2.5*u*u:u>.8?.8-2.5*(1-u)**2:u-.1)/.8;
+}
 
 // Choose a single outbound sector. Look at the direction of each actual
 // leg, not just the order of the orbits. Never cross to the far side of
@@ -36,12 +64,12 @@ export function outboundPlanets(worlds){
   return best;
 }
 
-// A single shot from the ice through the lunar orbit and a sequence of
+// A single shot from Earth through the lunar orbit and a sequence of
 // close passes. The ephemeris keeps advancing. Only the ids are fixed at
 // departure so a planet moving across the angle cutoff cannot change shots.
 export function solarFlybys(){
-  const initial=new Quaternion(),sunView=new Quaternion(),turn=new Quaternion();
-  const a=new Quaternion(),b=new Quaternion(),aim=new Quaternion();
+  const initial=new Quaternion(),sunView=new Quaternion(),moonView=new Quaternion(),turn=new Quaternion();
+  const a=new Quaternion(),b=new Quaternion(),aim=new Quaternion(),lunarAxis=new Quaternion();
   const radial=new Vector3(),bearing=new Vector3(),light=new Vector3();
   const eye=new Vector3(),next=new Vector3(),axis=new Vector3(),tmp=new Vector3();
   const at=(route,i)=>i===0?moon:route[i-1];
@@ -59,18 +87,25 @@ export function solarFlybys(){
   }
   // Depth in equatorial radii. The minimum speed is at the resolved
   // three-quarter framing, a little AFTER the limb enters from the side.
-  function pass(out,world,rotation,side,t,portrait){
+  function pass(out,world,rotation,departure,t,portrait){
     const ring=world.en==='Saturn'?1.68:1;
-    const depth=4.7+1.48*Math.sinh(.82*(MathUtils.clamp(t,-1.77,9)-2.3));
     const mars=world.en==='Mars',lunar=world.en==='Moon';
+    const depth=4.7+1.48*Math.sinh(.82*(MathUtils.clamp(t,-1.77,9)-2.3));
     const z=Math.max(0,depth);
     const x=lunar?2.22+.12*z:mars?2.15-.055*z:1.50+.04*z;
     const y=lunar?.15:mars?1.58-.11*z:1.87-.22*z;
     // Rotate the impact parameter towards the long axis on a phone.
     // The eye clears the surface by exactly the same distance.
-    const tilt=portrait*(lunar?1.28:mars?.63:.37);
+    const tilt=lunar?.54+.72*portrait:portrait*(mars?.63:.37);
     const c=Math.cos(tilt),s=Math.sin(tilt);
-    return out.set(-side*(x*c-y*s),x*s+y*c,depth).multiplyScalar(world.rad*ring)
+    // Select the sunlit side of the limb once. The lunar phase and the
+    // light on Earth remain those of the running ephemeris.
+    if(lunar&&!departure.limb){
+      const fromSun=tmp.copy(world.pos).applyQuaternion(turn.copy(rotation).invert());
+      departure.limb=[fromSun.x>0?-1:1,fromSun.y>0?-1:1];
+    }
+    const sx=lunar?departure.limb[0]:-departure.sunSide,sy=lunar?departure.limb[1]:1;
+    return out.set(sx*(x*c-y*s),sy*(x*s+y*c),depth).multiplyScalar(world.rad*ring)
       .applyQuaternion(rotation).add(world.pos);
   }
   function join(t){
@@ -86,55 +121,55 @@ export function solarFlybys(){
     const side=d.sunSide;
     const blend=smoothstep(seconds,22,37);
     const lens=Math.min(skyFocal(w,h,1)/size,v.sky);
-    const opening=smoothstep(time,1,approach-3);
+    const opening=smoothstep(time,1,sunArrival);
+    const lunarTime=time-approach;
+    // After the climb, keep the wide lens through the entire lunar pass.
     const f=size*Math.exp(lerp(-Math.log(v.invF),Math.log(lens),opening));
     const focal=lerp(f,regularF,blend);
     radial.copy(earth.pos).normalize();
     initial.fromArray(v.q);
-    // Let the Sun enter on one side and leave the other for the flyby.
-    // Transport the existing camera frame, including its roll.
-    const glide=1-smoothstep(time,9,18.5);
-    light.set(side*Math.min(.585,.315*w/(size*lens))*(1+.18*glide),.065-.09*glide-.47*portrait,1).normalize();
+    // Let the Sun drift into view and settle before turning towards the
+    // Earth-Moon line. Parallel transport preserves the incoming roll.
+    const glide=1-smoothstep(time,8.6,sunHold);
+    light.set(side*Math.min(.585,.315*w/(size*lens))*(1+.10*glide),.065-.06*glide-.47*portrait,1).normalize();
     sunView.setFromUnitVectors(tmp.copy(light).applyQuaternion(initial),radial).multiply(initial);
+    const lunarRange=bearing.subVectors(luna.pos,earth.pos).length();
+    lunarAxis.setFromUnitVectors(axis.copy(zAxis).applyQuaternion(sunView),bearing.normalize()).multiply(sunView);
+    // The eye travels to lunar distance. Let the pan trail that arc so
+    // Earth drifts naturally across the field instead of tracking it.
+    moonView.copy(lunarAxis).slerp(sunView,.2);
     let distance=span*AU*focal/size;
     let flyby=null,incoming=null;
     if(time<approach){
-      aim.copy(initial).slerp(sunView,smoothstep(time,1,approach-3.3));
-      const u=time/approach;
-      const lunarRange=tmp.subVectors(luna.pos,earth.pos).length();
-      const drift=.19*smoothstep(time,4.6,9);
-      const radius=Math.exp(lerp(Math.log(d.distance),Math.log(lunarRange),u*(1-(1-u)**3)-drift));
-      axis.copy(zAxis).applyQuaternion(aim);
-      // Leave one sphere of influence before bending round the other.
-      // Interpolating the eye along a chord can cut straight through the
-      // Moon when its phase changes. Interpolate direction and range apart.
-      const arc=smoothstep(time,approach-4.05,approach-1.7);
-      turn.setFromUnitVectors(axis,tmp.normalize());
-      axis.applyQuaternion(a.identity().slerp(turn,arc));
+      const firstTurn=Math.min(4.2,sunArrival-2.55*initial.angleTo(sunView));
+      aim.copy(initial).slerp(sunView,pan(time,firstTurn,sunArrival));
+      const arc=pan(time,sunHold,approach-1.4);
+      axis.copy(zAxis).applyQuaternion(a.copy(aim).slerp(lunarAxis,arc));
+      aim.slerp(moonView,arc);
+      // Join the offset pass while both points are on the near side.
+      const pause=Math.max(d.distance,.165*lunarRange);
+      const rise=lerp(Math.log(d.distance),Math.log(pause),smoothstep(time,0,sunArrival));
+      const radius=Math.exp(lerp(rise,Math.log(.90*lunarRange),smoothstep(time,sunHold,approach-.5)));
       eye.copy(earth.pos).addScaledVector(axis,radius);
-      const swing=smoothstep(time,approach-2.7,approach-1.05);
+      const swing=smoothstep(lunarTime,-2.65,-1.05);
       if(swing>0){
-        pass(next,luna,sunView,side,time-approach,portrait).sub(luna.pos);
-        const near=next.length(),far=eye.sub(luna.pos).length();
-        turn.setFromUnitVectors(eye.normalize(),next.normalize());
-        eye.applyQuaternion(a.identity().slerp(turn,swing));
-        const fraction=smoothstep(time,approach-2.25,approach-.21);
-        eye.multiplyScalar(Math.exp(lerp(Math.log(far),Math.log(near),fraction))).add(luna.pos);
+        pass(next,luna,moonView,d,lunarTime,portrait);
+        eye.lerp(next,swing);
       }
-      distance=lerp(eye.distanceTo(earth.pos),eye.distanceTo(luna.pos),smoothstep(time,10.8,13.8));
+      distance=lerp(eye.distanceTo(earth.pos),eye.distanceTo(luna.pos),smoothstep(lunarTime,-2.7,-.2));
     }else{
-      const i=Math.min(route.length,Math.floor((time-approach)/between));
-      const t=time-approach-i*between,body=worlds[at(route,i)];
-      if(i===0)a.copy(sunView);else viewAt(a,body,side);
+      const i=Math.min(route.length,Math.floor(lunarTime/between));
+      const t=lunarTime-i*between,body=worlds[at(route,i)];
+      if(i===0)a.copy(moonView);else viewAt(a,body,side);
       aim.copy(a);
-      pass(eye,body,a,side,t,portrait);
+      pass(eye,body,a,d,t,portrait);
       if(t<7.7)flyby=body;
       if(i<route.length){
         const dest=worlds[at(route,i+1)];
         if(t>between-3.6)incoming=dest;
         viewAt(b,dest,side);
-        aim.slerp(b,smoothstep(t,3.6,between-.25));
-        pass(next,dest,b,side,t-between,portrait);
+        aim.slerp(b,i===0?pan(t,3.6,between-.25):smoothstep(t,3.6,between-.25));
+        pass(next,dest,b,d,t-between,portrait);
         // Bend the offset continuously before accelerating across an AU.
         // Blending world positions directly would whip a still-resolved
         // Moon across the screen in the first few frames of the transfer.
@@ -145,21 +180,26 @@ export function solarFlybys(){
         const gap=axis.subVectors(to.pos,from.pos).length();
         const offset=track.sub(from.pos).length();
         turn.setFromUnitVectors(track.normalize(),axis.normalize());
-        const arc=smoothstep(delta,0,.5);
+        // Finish turning off the Moon before a long, nearly tangential
+        // first leg magnifies its sunward component.
+        const arc=smoothstep(delta,0,i===0&&u<.5?.32:.5);
         track.applyQuaternion(b.identity().slerp(turn,arc));
         eye.copy(track).multiplyScalar(lerp(offset*(1-arc),gap,join(delta))).add(from.pos);
       }else{
         // Rejoin the original log-scale tour at the solar-system stop.
         // Follow a continuous outward arc and bring the Sun to centre.
-        const ease=smoothstep(t,3.8,exit);
+        const ease=pan(t,3.8,exit);
         b.setFromUnitVectors(tmp.copy(zAxis).applyQuaternion(a),bearing.copy(body.pos).normalize()).multiply(a);
+        levelKuiper(b);
         aim.slerp(b,ease);
         if(ease===1)eye.copy(bearing).multiplyScalar(distance);
         else if(t>5.1){
           const radius=eye.sub(body.pos).length();
           const u=(t-5.1)/(exit-5.1);
           turn.setFromUnitVectors(eye.normalize(),bearing);
-          eye.applyQuaternion(b.identity().slerp(turn,smoothstep(u,0,1)));
+          // With no planet ahead the lunar offset can point sunward.
+          // Bend it outwards before covering interplanetary distances.
+          eye.applyQuaternion(b.identity().slerp(turn,smoothstep(u,0,i===0?.46:1)));
           const travel=Math.max(radius,distance-body.pos.length());
           eye.multiplyScalar(lerp(radius,travel,join(u))).add(body.pos);
         }
@@ -172,9 +212,9 @@ export function solarFlybys(){
           lerp(anchor,distance,smoothstep(t,7,exit));
       }
     }
-    // Finish on the fixed Centauri orientation before the next pan begins.
-    q.slerp(aim,1-smoothstep(seconds,22,35));
+    q.copy(aim);
     target.lerp(eye.addScaledVector(axis.copy(zAxis).applyQuaternion(aim),-distance),1-blend);
-    return {f:focal,sky:lerp(f,regularSky,blend),distance,flyby,incoming,time};
+    const chapter=time<sunArrival-.6?'start':time<sunHold?'sun':lunarTime<6.5?'pair':'outbound';
+    return {f:focal,sky:lerp(f,regularSky,blend),distance,flyby,incoming,time,chapter};
   };
 }

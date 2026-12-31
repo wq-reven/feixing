@@ -30,20 +30,24 @@ for(const [w,h] of [[1536,864],[390,844]]){
     delta.copy(previous).invert().multiply(q);
     previous.copy(q);
     peak=Math.max(peak,angle*fps);
-    if(w>h&&i>=66*fps&&i<=85*fps){
+    if(pose.belt>.2){
+      normal.set(0,1,0).transformDirection(pose.camera.matrixWorldInverse);
+      assert.ok(Math.abs(normal.x)<.01,'Kuiper belt is not horizontal');
+    }
+    if(w>h&&i>=84*fps&&i<=103*fps){
       // The disc's long axis is perpendicular to its projected pole.
       normal.copy(pole).transformDirection(pose.camera.matrixWorldInverse);
       const slope=Math.atan2(Math.abs(normal.x),Math.abs(normal.y));
       assert.ok(slope<Math.PI/10,'Milky Way tilted too far at '+i/fps+'s');
     }
-    if(i<=35*fps)opening+=angle;
-    else if(i<=43*fps)stellar+=angle;
-    if(i>77*fps)roll+=2*Math.atan2(Math.abs(delta.z),Math.abs(delta.w))*180/Math.PI;
-    if(i>100*fps&&i<=129*fps)crossing+=angle;
-    if(i>129*fps)finale+=angle;
+    if(i<=38*fps)opening+=angle;
+    else if(i<=58*fps)stellar+=angle;
+    if(i>95*fps)roll+=2*Math.atan2(Math.abs(delta.z),Math.abs(delta.w))*180/Math.PI;
+    if(i>118*fps&&i<=147*fps)crossing+=angle;
+    if(i>147*fps)finale+=angle;
   }
   assert.ok(opening>5&&opening<16&&peak<6,'Unexpected turn during the Sun tour');
-  assert.ok(stellar>3&&stellar<10,'Keep a gentle turn as Sirius comes into view');
+  assert.ok(stellar<.01,'The sky must stay still through the nearby stars');
   assert.ok(roll<11&&crossing<32&&finale<8,'Excess rotation on the galaxy map');
   trip.seek(4,true);
   const map=trip.frame(w,h,zero,zero).camera;

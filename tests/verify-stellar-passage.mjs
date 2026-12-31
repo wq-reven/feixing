@@ -5,7 +5,7 @@ import {galacticFrame} from '../src/astronomy/frames.mjs';
 import {AU} from '../src/astronomy/orbits.mjs';
 import {cosmicZoom,LY,R0} from '../src/core/cosmic-zoom.mjs';
 import {associations,buildFields} from '../src/core/star-fields.mjs';
-import {fillForeground,foregroundCapacity} from '../src/core/stellar-foreground.mjs';
+import {fillForeground,foregroundCapacity,foregroundWeight} from '../src/core/stellar-foreground.mjs';
 
 // A face-on projection must sample the column above and below the Sun.
 // The old cylindrical cutoff left it completely empty inside 125 ly.
@@ -27,7 +27,8 @@ view.begin(3,{target:zero,dist:30,x:.5,y:.47},new PerspectiveCamera(),1600,width
 view.seek(3,true);view.toggle();
 const starts=new Map(),crossings=new Set();
 let last=0;
-for(let frame=0;frame<=620;frame++){
+const passageDuration=46;
+for(let frame=0;frame<=passageDuration*20;frame++){
   if(frame)for(let j=0;j<3;j++)view.advance(1/60);
   const {camera,level,f,x,y}=view.frame(width,height,zero,zero);
   if(level<4.27)continue;
@@ -53,7 +54,7 @@ for(let frame=0;frame<=620;frame++){
 }
 console.log('Distinct foreground crossings',crossings.size,'last solar distance (ly)',Math.round(last));
 assert.ok(crossings.size>60&&last>9000,'Gap before the Orion arm');
-assert.ok(Math.abs(view.current.level-5)<.0001,'Oort to Orion must still take 31 seconds');
+assert.ok(Math.abs(view.current.level-5)<.0001,'Unexpected Oort to Orion timing');
 
 // A bright background can mask an empty foreground. Count stars crossing
 // the screen at speed on the actual camera path, before and after the HYG
@@ -63,15 +64,26 @@ const model=new Matrix4().makeRotationFromQuaternion(galacticFrame).scale(new Ve
 const clip=new Matrix4(),previous=new Matrix4(),eye=new Vector3(),prior=new Vector3();
 const buffer={pos:new Float32Array(3*foregroundCapacity),light:new Float32Array(4*foregroundCapacity)};
 const moving=[],edges=[0,0,0,0];
+let previousSpan=0,peakNear=0,peakRush=0,firstForeground=0,fullForeground=0;
 view.seek(3,true);view.toggle();
-for(let i=0;i<=31*60;i++){
+for(let i=0;i<=passageDuration*60;i++){
   if(i)view.advance(1/60);
-  const {camera}=view.frame(1536,864,zero,zero);
+  const {camera,environmentSpan}=view.frame(1536,864,zero,zero);
+  const field=environmentSpan/LY,weight=foregroundWeight(field);
+  const rate=i?60*Math.log(field/previousSpan):0;
+  previousSpan=field;
+  if(field<=30){
+    assert.equal(weight,0,'Simulated flybys before the nearby names have cleared');
+    peakNear=Math.max(peakNear,rate);
+  }
+  if(weight>0&&!firstForeground)firstForeground=i/60;
+  if(weight===1&&!fullForeground)fullForeground=i/60;
   eye.copy(camera.position).applyQuaternion(inverse).divideScalar(unit);
   const distance=eye.length();
   previous.copy(clip);
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(model);
-  if(distance<8||distance>12600)continue;
+  if(weight<1||distance>12600)continue;
+  peakRush=Math.max(peakRush,rate);
   const n=fillForeground(buffer,eye,clip);
   assert.ok(n<foregroundCapacity,'Foreground buffer full');
   let count=0;
@@ -92,5 +104,7 @@ for(let i=0;i<=31*60;i++){
 moving.sort((a,b)=>a-b);
 const median=moving[moving.length>>1];
 console.log('Fast foreground stars per frame, minimum / median',moving[0],median,'edge counts',edges);
-assert.ok(moving.length>1400&&moving[0]>100&&median>250,'Sparse stellar passage');
+assert.ok(peakNear<.14&&peakRush>.30,'Missing slow approach or acceleration');
+assert.ok(firstForeground>25&&fullForeground-firstForeground>1.5,'Premature or abrupt foreground');
+assert.ok(moving.length>760&&moving[0]>100&&median>250,'Sparse stellar passage');
 assert.ok(edges.every(n=>n>moving.length*12),'Missing peripheral motion');

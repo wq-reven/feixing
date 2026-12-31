@@ -114,13 +114,13 @@ export function makeMoons(system,planets,textures,resolution,visit){
     day.multiplyScalar(.59).addScaledVector(north,.808).normalize();
     return {yaw:Math.atan2(day.x,day.z),pitch:Math.asin(day.y)};
   }
-  const earthPair=new T.Vector2();
-  function earthPitch(days,yaw){
+  const earthPair=new T.Vector3();
+  function earthPitch(days,yaw,scale){
     const b=planets[3];
     const a=yaw+Math.atan2(-b.pos.x,-b.pos.z);
     const moon=moons[0],orbit=satelliteOrbit(moon,days);
     const r=radial.fromArray(pointAt(orbit,1));
-    const axis=satelliteDimensions(moon,b,1).axis*(orbit.axisKm??moon.axisKm)/moon.axisKm;
+    const axis=satelliteDimensions(moon,b,scale).axis*(orbit.axisKm??moon.axisKm)/moon.axisKm;
     const separation=r.length()*axis;
     r.normalize();
     // Lift a new Earth view above the orbit at conjunction, without moving
@@ -131,7 +131,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
         // Reserve space for both limbs at selection, not on every drag.
         inv.setFromEuler(new T.Euler(-e,a,0,'YXZ')).invert();
         r.applyQuaternion(inv);
-        earthPair.set(r.x*separation,-r.y*separation);
+        earthPair.set(r.x,-r.y,r.z).multiplyScalar(separation);
         return e;
       }
     }
@@ -290,7 +290,7 @@ export function makeMoons(system,planets,textures,resolution,visit){
         m.u.clockSec.value=state.seconds;
         m.u.titanSurface.value=inspecting&&!!state.titanSurface;
       }
-      const showPath=close&&!subject&&state.localOrbits&&(camera.isOrthographicCamera||axis<pose.dist*.98);
+      const showPath=!pose.hideOrbits&&close&&!subject&&state.localOrbits&&(camera.isOrthographicCamera||axis<pose.dist*.98);
       m.track.update(orbit,axis,showPath?(state.satelliteView?.88:.49)*T.MathUtils.smoothstep(pose.isolation,.73,.99):0,0);
       project(m,m.id);
       // Crossing an orbit in the overview should not upload every satellite

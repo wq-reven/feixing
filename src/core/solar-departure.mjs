@@ -1,7 +1,9 @@
 import {Vector3,Quaternion,Matrix4,MathUtils} from 'three';
-import {AU} from '../astronomy/orbits.mjs';
+import {AU,RAD,TAU} from '../astronomy/orbits.mjs';
+import {earthTurns} from '../astronomy/frames.mjs';
 import {PLUTO,mapKm} from '../astronomy/bodies.mjs';
 import {skyFocal} from './sky.mjs';
+import {levelKuiper} from './solar-flyby.mjs';
 
 const {smoothstep,lerp}=MathUtils;
 const forward=new Vector3(0,0,1);
@@ -11,29 +13,35 @@ export function validDeparture(v){
   const d=v.departure;
   return v.uniform&&Number.isInteger(v.source)&&v.source>=1&&v.source<=PLUTO&&
     vector(d.ray,3)&&Math.abs(Math.hypot(...d.ray)-1)<1e-5&&vector(d.back,3)&&
+    (d.city==null||v.source===3&&d.city==='shanghai')&&
+    (d.limb==null||v.source===3&&vector(d.limb,2)&&d.limb.every(x=>Math.abs(x)===1))&&
     (d.route==null||v.source===3&&Math.abs(d.sunSide)===1&&Array.isArray(d.route)&&
       d.route.length<=3&&d.route.every((id,i)=>Number.isInteger(id)&&id>(d.route[i-1]??3)&&id<=8))&&
     (d.lunar==null||v.source===3&&Number.isFinite(d.lunar)&&d.lunar>0)&&
     Number.isFinite(d.distance)&&d.distance>0;
 }
 
-// A repeatable physical starting shot that does not inherit a comparison
-// camera, an enlarged Moon, or an inspection zoom. Earth uses +Y for north.
-export function polarStart(view,earth,pole,w,h){
-  const back=pole.clone().normalize().negate();
-  const radial=earth.pos.clone().normalize();
-  const q=new Quaternion().setFromRotationMatrix(
-    new Matrix4().lookAt(back,new Vector3(),radial.clone().negate()));
-  q.multiply(new Quaternion().setFromAxisAngle(forward,Math.PI/2));
-  // Open on Antarctic ice, not the limb. Keep the longer side of the
-  // frame inside the globe in landscape, portrait and ultrawide views.
-  const lens=Math.max(1.35,.91*Math.max(w,h)/Math.min(w,h));
-  const distance=earth.equator*mapKm*1.42;
-  const ray=back.clone();
+// Share the city preview's map coordinates, ellipsoid and rotation.
+export const shanghai=[121.49,31.237];
+export function cityDirection(earth,days,[lon,lat]){
+  const a=TAU*(lon/360+.5+earthTurns(days));
+  return new Vector3(-Math.cos(a),Math.tan(lat*RAD)*earth.flat,Math.sin(a))
+    .normalize().applyQuaternion(earth.group.quaternion);
+}
+
+export function shanghaiStart(view,earth,days,w,h){
+  const back=cityDirection(earth,days,shanghai);
+  const north=new Vector3(0,1,0).applyQuaternion(earth.group.quaternion);
+  const q=new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(back,new Vector3(),north));
+  // Open north-up over the Yangtze estuary. Keep roughly 425 km across
+  // the long axis, within the resolution of the local day and night tiles.
+  const lens=Math.min(12,3*Math.max(w,h)/Math.min(w,h));
+  const distance=earth.equator*mapKm*1.2;
+  const ray=back.clone(),radial=earth.pos.clone().normalize();
   if(ray.dot(radial)<0)ray.projectOnPlane(radial).normalize();
-  Object.assign(view,{q:q.toArray(),x:.5,y:w<h?.456:.472,invF:1/lens,sky:lens,
+  Object.assign(view,{q:q.toArray(),x:.5,y:.5,invF:1/lens,sky:lens,
     span:distance/(lens*AU),offset:[0,0,0],
-    departure:{polar:true,ray:ray.toArray(),back:back.toArray(),distance}});
+    departure:{city:'shanghai',ray:ray.toArray(),back:back.toArray(),distance}});
 }
 
 // Preserve the apparent size of the selected planet. An orthographic
@@ -81,7 +89,7 @@ export function planDeparture(view,body,orthographic,ratio,moon,w,h){
 
 export function solarDeparture(){
   const ray=new Vector3(),back=new Vector3(),towards=new Vector3(),pivot=new Vector3();
-  const orientation=new Quaternion(),pan=new Quaternion();
+  const orientation=new Quaternion(),pan=new Quaternion(),belt=new Quaternion();
   return function sample(v,planet,span,size,w,h,seconds,q,target,regularF,regularSky){
     const d=v.departure;
     const t=smoothstep(seconds,22,37);
@@ -97,10 +105,9 @@ export function solarDeparture(){
     back.fromArray(d.back);
     // Ease into a tangential departure from a sunlit hemisphere. Aim at
     // the actual receding body, so it cannot slide out of the first shot.
-    if(d.lunar||d.polar){
-      // Reveal the continent along the polar axis, or keep the lunar
-      // line fixed through closest approach. Turn only in open space.
-      const start=d.polar?d.distance*24:d.lunar*1.85;
+    if(d.lunar||d.city||d.polar){
+      // Keep the starting location centred until the globe clears the frame.
+      const start=d.lunar?d.lunar*1.85:d.distance*24;
       const bend=smoothstep(Math.log(distance/start),0,Math.log(52));
       pan.setFromUnitVectors(back,ray);
       orientation.identity().slerp(pan,bend);
@@ -118,12 +125,16 @@ export function solarDeparture(){
     const glance=smoothstep(ratio,.09,.89)*(1-smoothstep(ratio,1.,9.));
     ray.copy(planet).normalize().multiplyScalar(.118*glance).add(towards).normalize();
     orientation.premultiply(pan.setFromUnitVectors(towards,ray));
+    if(seconds>6){
+      belt.setFromUnitVectors(back,ray.fromArray(d.ray)).multiply(pan.fromArray(v.q));
+      orientation.slerp(levelKuiper(belt),smoothstep(seconds,6,18));
+    }
     // Only the eye retreats. Changing aim must not orbit the camera
     // around the target or translate other planets towards the lens.
     pivot.add(planet)
       .addScaledVector(towards.copy(forward).applyQuaternion(orientation),-distance);
     target.lerp(pivot,1-t);
-    q.slerp(orientation,1-t);
+    q.copy(orientation);
     return {f,sky:lerp(size*lens,regularSky,t),distance};
   };
 }

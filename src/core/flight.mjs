@@ -36,8 +36,8 @@ export function projectionFade(renderer,scene){
   plane.visible=plane.frustumCulled=false;
   plane.renderOrder=1000;
   scene.add(plane);
-  let t=0;
-  function begin(camera){
+  let t=0,duration=.38;
+  function begin(camera,seconds=.38){
     renderer.render(scene,camera);
     renderer.getDrawingBufferSize(size);
     if(map.value)map.value.dispose();
@@ -46,11 +46,11 @@ export function projectionFade(renderer,scene){
     renderer.copyFramebufferToTexture(image);
     map.value=image;
     plane.visible=true;
-    alpha.value=1;t=0;
+    alpha.value=1;t=0;duration=seconds;
   }
   function update(dt,steering){
     if(!plane.visible)return;
-    t=Math.min(1,t+Math.min(.05,dt)/(steering?.14:.38));
+    t=Math.min(1,t+Math.min(.05,dt)/(steering?.14:duration));
     alpha.value=1-t*t*(3-2*t);
     if(t===1){
       plane.visible=false;

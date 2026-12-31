@@ -9,7 +9,7 @@ import {galaxyField} from './galaxy-field.mjs';
 import {horizon} from './horizon.mjs';
 import {cosmicWeb} from './cosmic-web.mjs';
 import {stellarVS,stellarFS} from '../shaders/star-passage.mjs';
-import {fillForeground,foregroundCapacity} from './stellar-foreground.mjs';
+import {fillForeground,foregroundCapacity,foregroundWeight} from './stellar-foreground.mjs';
 import {galacticCore} from './galactic-core.mjs';
 import {oortCloud} from './oort-cloud.mjs';
 
@@ -135,10 +135,10 @@ function stellarPassage(data,group,dpr,exposure){
   const close=starBuffer(group,'FLYBY',dpr,exposure,foregroundCapacity);
   const eye=new T.Vector3(),last=new T.Vector3();
   let count=0,radius=0,quality=0;
-  function update(camera,origin,opacity,density,clip){
+  function update(camera,origin,opacity,density,clip,spanLy){
     eye.subVectors(camera.position,origin).applyQuaternion(galacticInverse).divideScalar(milkyUnit);
     const d=eye.length(),fade=opacity*smoothstep(d,180,365)*(1-smoothstep(d,12400,22600));
-    const weight=opacity*smoothstep(d,4.45,8)*(1-smoothstep(d,12600,22600));
+    const weight=opacity*foregroundWeight(spanLy)*(1-smoothstep(d,12600,22600));
     const n=weight>.001?fillForeground(close.local,eye,clip,density):0;
     if(n)close.upload(n);
     close.draw(d,n?weight:0,n/close.capacity);
@@ -405,7 +405,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     const local=arriving?smoothstep(pose.solarArrival,.07,.30):1-smoothstep(exposure.inbound.value,.45,.63);
     ice?.update(pose,origin,local*(1-smoothstep(ly,4.5,15)),density);
     const crowd=smoothstep(ly,31,141);
-    passage?.(camera,origin,local,density,lastClip);
+    passage?.(camera,origin,local,density,lastClip,ly);
     // Retain the HYG neighbourhood while the surrounding disc resolves.
     // Let it merge before individual sources stack up on a single pixel.
     near?.(ly,local*smoothstep(ly,.28,3)*(1-smoothstep(ly,425,1670))*(1-crowd*(1-.48*Math.sqrt(coverage))));
