@@ -19,14 +19,23 @@ body.immersive #cosmosStart{display:none}
 @media(max-width:700px),(max-height:500px){
   #cosmosStart{height:48px;min-width:120px;font-size:16px;gap:8px}
 }
-#tripTitle{display:grid;gap:6px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
-#tripTitle>div{display:flex;align-items:center;justify-content:center}
+#tripTitle{display:grid;gap:5px;text-align:center;text-shadow:0 1px 7px #000,0 0 20px #000;white-space:nowrap}
 #tripTitle strong{font-size:21px;letter-spacing:.17em;font-weight:500}
 #tripTitle small{font-size:12px;letter-spacing:.06em;color:#c4d2e5}
-#tripWidth{margin-left:13px;padding-left:6px;border-left:1px solid #c4d2e568;color:var(--amber);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.015em;text-align:left}
+#tripWidth{
+  justify-self:center;
+  font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;
+  letter-spacing:.02em;color:var(--amber);line-height:1.2;
+}
+#tripWidth svg{
+  width:15px;height:9px;vertical-align:-1px;margin-right:6px;
+  fill:none;stroke:#9eb3cc;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 1px 4px #000);
+}
+#tripWidth em{font-style:normal;font-weight:400;font-size:12px;letter-spacing:.1em;color:#b8c9df}
 /* Keep the unit anchored when digits, decimal points or separators change. */
-#tripWidth b{display:inline-block;width:7ch;text-align:right;font-weight:inherit}
-#tripWidth span{display:inline-block;width:3.1em}
+#tripWidth b{display:inline-block;width:6.5ch;text-align:right;font-weight:inherit}
+#tripWidth span{display:inline-block;width:3.2em;text-align:left}
 @media(min-width:781px) and (min-height:501px){
   .cosmic header{display:grid;grid-template-columns:1fr auto 1fr;column-gap:12px}
   .cosmic header nav{justify-self:end}
@@ -133,12 +142,14 @@ body:not(.cosmic) #tripControls:is([data-stage=solarMap],[data-stage=solarClose]
 @media(max-width:910px),(max-height:500px){
   #tripTitle strong{font-size:17px}
   #tripTitle small{font-size:11px}
-  #tripWidth{margin-left:8px;padding-left:5px;font-size:13px;letter-spacing:0}
+  #tripWidth{font-size:12px;letter-spacing:0}
+  #tripWidth em{font-size:11px;letter-spacing:.06em}
+  #tripWidth svg{width:13px;height:8px;margin-right:5px}
 }
 @media(max-width:780px),(max-height:500px){
   .cosmic header{justify-content:flex-end}
   #tripTitle{position:absolute;left:0;text-align:left;gap:3px}
-  #tripTitle>div{justify-content:flex-start}
+  #tripWidth{justify-self:start}
   #tripTitle small{font-size:10px;letter-spacing:0}
   #tripControls{gap:0;padding:3px 5px}
   #galaxyPins{font-size:12px}
@@ -160,11 +171,12 @@ body:not(.cosmic) #tripControls:is([data-stage=solarMap],[data-stage=solarClose]
 }
 @media(max-width:700px) and (min-height:501px),(max-width:630px) and (max-height:500px){
   #tripTitle{top:56px;left:50%;transform:translateX(-50%);text-align:center;gap:5px}
-  #tripTitle>div{justify-content:center}
+  #tripWidth{justify-self:center}
 }
 @media(max-width:365px){
   #tripTitle strong{font-size:14px}
   #tripWidth{font-size:11px}
+  #tripWidth em{font-size:10px}
 }
 @media(max-height:500px){
   #timeControls{padding:3px 4px;gap:0}

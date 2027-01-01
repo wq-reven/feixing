@@ -13,8 +13,9 @@ export function motionResolution(renderer,dpr){
   function resize(w,h,profile){
     width=w;height=h;
     const pixels=w*h;
-    native=Math.min(devicePixelRatio||1,profile?.dpr??2,Math.sqrt((profile?.pixels??4200000)/pixels));
-    const budget=Math.sqrt((profile?.motion??1700000)/pixels);
+    const full=!!globalThis.__RECORD_FULL_RES__;
+    native=full?(devicePixelRatio||1):Math.min(devicePixelRatio||1,profile?.dpr??2,Math.sqrt((profile?.pixels??4200000)/pixels));
+    const budget=full?native:Math.sqrt((profile?.motion??1700000)/pixels);
     // No resolution change for ordinary displays unless they miss frames.
     preferred=native>budget*1.15?budget:native;
     minimum=Math.min(preferred,Math.max(.55,Math.sqrt(720000/pixels)));
@@ -22,6 +23,7 @@ export function motionResolution(renderer,dpr){
     apply(native);
   }
   function update(dt,moving,playing,activeSunRadius=0,adaptive=false,transition=false,betweenPasses=false){
+    if(globalThis.__RECORD_FULL_RES__)return apply(native);
     // Learn a playback budget while exploring the local system. Keep it
     // across short gestures. A pause restores the requested still resolution.
     if(!adaptive)playback=native;

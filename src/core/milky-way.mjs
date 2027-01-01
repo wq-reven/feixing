@@ -245,8 +245,8 @@ function companions(group,material){
       void main(){
         vec2 p=(gl_PointCoord-.5)*spot.z;
         float q=dot(p,p),r2=spot.x*spot.x;
-        float core=.91*r2/(r2+.65)*exp(-q/(.5+.055*r2));
-        float halo=.24*r2/(r2+1.6)*exp(-q/(.6+.34*r2));
+        float core=.74*r2/(r2+.95)*exp(-q/(.48+.05*r2));
+        float halo=.16*r2/(r2+2.2)*exp(-q/(.58+.30*r2));
         gl_FragColor=vec4(vec3(1.,.87,.76),spot.y*(core+halo));
       }`}));
   compact.frustumCulled=compact.visible=false;
@@ -491,7 +491,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     disc.visible=fade>.001;
     if(!disc.visible)return;
     u.opacity.value=fade;
-    u.samples.value=low?9:medium?11:moving||w*dpr.value>2500?13:17;
+    u.samples.value=globalThis.__RECORD_FULL_RES__?17:low?9:medium?11:moving||w*dpr.value>2500?13:17;
     u.extentLy.value=ly/1000;
     u.extent.value.set(w/(2*f),h/(2*f));
     u.shift.value.set((.5-pose.x)*w/f,(pose.y-.5)*h/f);
@@ -500,7 +500,7 @@ export function milkyWay(scene,screen,dpr,redraw,{textures,upload},compile,rockG
     u.origin.value.z+=R0/1000;
     // Above the plane the thin disc accounts for the high-frequency
     // detail. Spend the full integration budget on grazing rays instead.
-    if(moving&&Math.abs(u.origin.value.y)>9&&angle>.48)u.samples.value=7;
+    if(!globalThis.__RECORD_FULL_RES__&&moving&&Math.abs(u.origin.value.y)>9&&angle>.48)u.samples.value=7;
     orientation.copy(galacticInverse).multiply(camera.quaternion);
     u.galacticView.value.setFromMatrix4(matrix.makeRotationFromQuaternion(orientation));
   }

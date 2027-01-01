@@ -310,7 +310,7 @@ async function run(){
   }
 
   function studyFrame(earth){
-    const nx=compact?.5:.613;
+    const nx=compact||globalThis.__RECORD_FULL_RES__?.5:.613;
     let ny=compact?.351:.489;
     let radius=compact?Math.min(width*.295,height*.185):Math.min(height*.29,width*.227);
     if(compact&&height<(earth?825:720)){
@@ -1617,8 +1617,10 @@ async function run(){
   });
   canvas.addEventListener('webglcontextrestored',()=>{dirty=true});
   let last=0,previous='',wasMoving=false;
+  let manualStep=false;
   document.addEventListener('visibilitychange',()=>{last=0;dirty=true});
   function frame(now){
+    if(manualStep)return;
     const dt=last?Math.min(.12,(now-last)/1000):0;
     last=now;
     tourVisibilityAt(state.cosmic&&trip.touring&&!proxima.active,now);
@@ -1819,6 +1821,87 @@ async function run(){
       snap.level=params.get('detail')==='ice'?snap.limit:Math.min(1.58,snap.limit);
       rings.restore(snap);
     }
+  }
+  if(params.get('record')==='1'){
+    const gl=renderer.getContext();
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const raf=()=>new Promise(r=>requestAnimationFrame(r));
+    window.__record={
+      stages:stages.map(([key,name])=>({key,name})),
+      info:()=>({
+        renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
+        bufW:gl.drawingBufferWidth,bufH:gl.drawingBufferHeight,
+        cssW:width,cssH:height,dpr:dpr.value,quality:state.profile.id
+      }),
+      async prepare({from=0,cosmos=true,pace=1,quiet=true}={}){
+        // Wait for initial render and loader dismissal before taking control.
+        for(let i=0;i<240&&firstFrame;i++)await wait(50);
+        quality.resize(width,height,state.profile);
+        if(!state.cosmic){
+          pose=flight=null;
+          if(cosmos&&from===0){
+            openCosmos(false,false);
+          }else{
+            goTo(3,true);
+            flight=null;
+            updateLocations();cameraPose(0);
+            draw(0,false);
+            beginTrip(from>0,from===0);
+          }
+        }
+        // Prime every cosmic layer (Milky Way, optical galaxy atlas, cosmic
+        // web, WMAP CMB, and solar-system detail textures) before frame 0.
+        const savedTrip=trip.snapshot();
+        for(const stop of [0,.35,.9,2.2,4.5,6,8,9.5,11.8]){
+          trip.seek(Math.max(stop,trip.current.start),true);
+          draw(0,false);
+          await raf();
+        }
+        for(let i=0;i<400;i++){
+          trip.seek(11.8,true);
+          draw(0,false);
+          const ready=galaxy.ready&&(galaxy.fieldReady||galaxy.fieldMissing)&&
+            (galaxy.webReady||galaxy.webMissing)&&(galaxy.horizon.ready||galaxy.horizon.failed);
+          if(ready&&i>15)break;
+          await wait(50);
+        }
+        // Restore exact initial departure geometry (Shanghai Cosmos start or Earth).
+        trip.restore(savedTrip);
+        if(from>0)trip.seek(from,true);
+        // Settle high-res local surface tiles (Shanghai Yangtze estuary / Earth)
+        // so all 44 ultra tiles finish decoding, uploading and fading in.
+        const settleCount=cosmos&&from===0?45:18;
+        for(let i=0;i<settleCount;i++){draw(.05,false);await wait(60)}
+        manualStep=true;
+        last=0;
+        while(trip.pace!==pace)trip.cyclePace();
+        if(!trip.playing)trip.toggle();
+        document.body.classList.toggle('tripQuiet',!!quiet);
+        quality.update(0,false,false,0,false,false,false);
+        draw(0,false);
+        gl.finish();
+        return this.status();
+      },
+      status(){
+        return {
+          playing:trip.playing,moving:trip.moving,
+          level:trip.current?.level??0,stage:pose?.stage??0,
+          title:document.querySelector('#tripTitle strong')?.textContent||'',
+          width:document.querySelector('#tripWidth')?.textContent||'',
+          bufW:gl.drawingBufferWidth,bufH:gl.drawingBufferHeight,dpr:dpr.value
+        };
+      },
+      step(dt,{hold=false,quiet=true}={}){
+        document.body.classList.toggle('tripQuiet',!!quiet);
+        state.days+=dt/86400;
+        state.seconds+=dt;
+        if(!hold&&trip.moving&&trip.advance(dt))returnFromZoom();
+        quality.update(0,false,false,0,false,false,false);
+        draw(hold?0:dt,!hold);
+        gl.finish();
+        return this.status();
+      }
+    };
   }
   requestAnimationFrame(frame);
 }

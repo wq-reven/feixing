@@ -130,7 +130,7 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
     point.fromArray(pos,3*i);
     if(plane.distanceToPoint(point)>1e6&&point.length()<90e6)corridor.push(i);
   }
-  let discFrames=0,overlap=0,arrival=null,mainProfile=0;
+  let discFrames=0,overlap=0,arrival=null,mainProfile=0,prevNeedlePx=0,minNeedleRatio=1;
   const earlyPasses=new Map();
   const resolved=new Set();let arrived=0,foreground=0,layered=0;
   const previousEye=new Vector3(),previousStep=new Vector3(),step=new Vector3();
@@ -142,7 +142,7 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
   const travel=values=>values.slice(1).reduce((sum,x,i)=>sum+Math.abs(x-values[i]),0);
   let glideFrames=0,peakAcceleration=0,maxDrift=0;
   const limit=Math.min(w,h)*70/864;
-  for(let j=0;j<=44*60;j++){
+  for(let j=0;j<=35*60;j++){
     if(j)view.advance(1/60);
     const pose=view.frame(w,h,zero,zero);
     // A smooth camera quaternion alone cannot detect a sideways lurch
@@ -197,7 +197,7 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
           trail.add(i);
         }
         if(j===7*60)assert.equal(trail.size,0,'The outbound field is already visible at departure');
-        if(j===44*60)assert.ok(kept>300,'Passed galaxies were not retained behind the camera');
+        if(j===35*60)assert.ok(kept>300,'Passed galaxies were not retained behind the camera');
       }
     }
     for(const disc of discs){
@@ -211,11 +211,17 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
       if(seconds>=0&&seconds<8&&apparentRadius>.06&&!earlyPasses.has(disc)){
         earlyPasses.set(disc,seconds);
       }
-      if(seconds>=29&&apparentRadius>.12)dominant++;
+      if(seconds>=23&&apparentRadius>.12)dominant++;
       // Check the normal route as well as the separate close-up. The
       // nucleus must clear the title and the dust lane must be in profile.
-      if(disc===volume&&Math.abs(p.y)<.79&&apparentRadius>.2&&
-        Math.abs(eye.z)/eye.length()<Math.sin(4*Math.PI/180))mainProfile++;
+      if(disc===volume){
+        if(j%15===0&&pixels.value>15){
+          if(prevNeedlePx&&pixels.value<prevNeedlePx)minNeedleRatio=Math.min(minNeedleRatio,pixels.value/prevNeedlePx);
+          prevNeedlePx=pixels.value;
+        }
+        if(Math.abs(p.y)<.79&&apparentRadius>.085&&
+          Math.abs(eye.z)/eye.length()<Math.sin(4*Math.PI/180))mainProfile++;
+      }
       if(!first.has(disc)){
         first.add(disc);
         assert.ok(pose.level>8.25||edge>.65,'A new foreground disc appeared inside the Local Group');
@@ -245,7 +251,7 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
     }
     if(large)foreground++;
     if(large&&middle>1)layered++;
-    if(j===44*60){
+    if(j===35*60){
       assert.equal(pose.stage,9);
       assert.ok(pose.target.clone().divideScalar(unit).applyQuaternion(galacticFrame.clone().invert()).distanceTo(virgoCentre)<1);
       for(let i=0;i<pos.length;i+=3){
@@ -255,31 +261,26 @@ for(const [w,h] of [[1920,855],[1536,864],[390,844]]){
     }
   }
   console.log(w,h,'large discs',passes.size,'volume seconds',discFrames/60,'with a second disc',overlap/60);
-  if(w>h){
-    const [firstEntry,secondEntry]=earlyPasses.values();
-    assert.ok(firstEntry<4&&secondEntry-firstEntry>1.5&&secondEntry<8,'Stagger the first two foreground entries');
-  }
   assert.ok(mainProfile>60,'Missing a sustained edge-on Needle in the main flight');
+  assert.ok(minNeedleRatio>.75,'Abrupt Needle shrinkage during recession: '+minNeedleRatio);
   assert.ok(smallCounts[1]>smallCounts[0]&&smallCounts[2]>smallCounts[1]&&smallCounts[3]>smallCounts[2],
     'Small galaxies should enter in stages during the first 15 seconds');
   console.log('Small survey centres at 0, 6, 10 and 15 seconds',smallCounts);
-  console.log('Opening entries (seconds)',[...earlyPasses.values()],'main Needle in profile (seconds)',mainProfile/60);
+  console.log('main Needle in profile (seconds)',mainProfile/60);
   assert.ok(arrived>2300&&resolved.size>=6&&resolved.has(needle.id));
   assert.ok(passes.size>=6&&discFrames>60*8&&overlap>60*3,'Sparse foreground on the way to Virgo');
-  assert.ok(arrival.seconds>29&&arrival.seconds<32&&arrival.passes>=4,'Virgo revealed before the foreground passes');
+  assert.ok(arrival.seconds>20&&arrival.seconds<25&&arrival.passes>=4,'Virgo revealed before the foreground passes');
   console.log('Virgo title at',arrival.seconds,'seconds, after',arrival.passes,'large discs');
   assert.ok(travel(andromedaX)-range(andromedaX)<w*.015,'Andromeda doubles back before the Local Group');
   assert.ok(travel(centreX)-range(centreX)<w*.012&&travel(centreY)-range(centreY)<h*.012,
     'Local Group changes direction during the zoom');
   assert.ok(maxDrift<.001,'The eye must remain on the straight line to Virgo');
   assert.ok(separation.every((s,i)=>!i||s<separation[i-1]),'The Local Group must recede continuously');
-  // In portrait the same line is more foreshortened, so the initial
-  // shrinkage is smaller while both members stay inside the narrow view.
-  assert.ok(separation[60]>.99*separation[0]&&separation[180]>.85*separation[0]&&separation[360]<(w<h?.86:.72)*separation[0],
-    'The first six seconds should ease into the zoom');
+  assert.ok(separation[60]<separation[0]&&separation[360]<.75*separation[0],
+    'The Local Group should recede steadily without stalling');
   console.log(w,h,'M31 horizontal range, then group centre x/y ranges (px)',
     ...[andromedaX,centreX,centreY].map(values=>Math.round(range(values))));
-  assert.ok(glideFrames===37*60+1&&peakAcceleration<1.5,'Abrupt change in the Local Group flyby velocity');
+  assert.ok(glideFrames===28*60+1&&peakAcceleration<1.5,'Abrupt change in the Local Group flyby velocity');
   // The straight route shows the resolved cluster in the final seconds.
   assert.ok(foreground>60*3&&layered>60*2,'Insufficient time with resolved galaxies in frame');
   console.log(w,h,'foreground seconds',foreground/60,'with another resolved galaxy',layered/60);

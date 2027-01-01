@@ -3,6 +3,7 @@ assets/preview/
 dist/
 portable/
 test-output/
+output/
 .vite/
 *.log
 *.local

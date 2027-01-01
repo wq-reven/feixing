@@ -40,45 +40,52 @@ void main(){
   float distanceLy=length(eye.xyz/unitLy);
   float mly=distanceLy*.000001;
   float physical=profile.x*focal/depth;
-  float front=1.-smoothstep(.65,1.,depth/max(1.,homeDepth));
   float nearEye=1.-smoothstep(2.8,10.,mly);
-  // Classify the fixed catalogue once in the departure frame. The
-  // frustum admits passing galaxies naturally. Nothing in the rear
-  // field brightens just because the timeline has advanced.
+  // Keep the rear field behind the departure plane subdued until Virgo is
+  // reached, while keeping passed foreground galaxies visible as points.
   float station=dot(vec4(centre,1.),departurePlane)*.000001;
   float along=smoothstep(-.54,0.,station/max(1.,length(centre)*.000001));
   bool named=gl_InstanceID>=namedStart;
-  float light=1.-.57*smoothstep(18.,65.,mly);
+  float light=1./(1.+pow(mly/60.,1.2));
   float visibility=local?1.:accent>.5?focus.y:light*mix(.055,1.,max(along,nearEye));
   float companion=smallGain>0.?smallLight.x:smallGain<0.?smallLight.y:0.;
   visibility=mix(visibility,max(visibility,.52*light),companion);
-  // Match galaxyScale. The foreground resolves well before closest
-  // approach. Unresolved satellites stay on the faint background layer.
+  // Match galaxyScale. Keep receding foreground galaxies from collapsing
+  // behind the Milky Way depth so passed discs stay present in the scene.
   float lift=1.+smoothstep(.18,4.,mly)*1.3+smoothstep(4.,17.,mly)*.76;
   float layer=named?1.:faint?0.:.42*smoothstep(.48,.97,power);
-  float falloff=(1.-.60*smoothstep(5.,19.,mly))*(1.-smoothstep(21.,40.,mly));
+  float falloff=(1.-.45*smoothstep(8.,26.,mly))*(1.-.55*smoothstep(28.,65.,mly));
   lift+=layer*falloff*2.68*mly/(1.+.23*mly);
   float middle=along*smoothstep(.48,.89,power)*smoothstep(2.,7.,mly);
   if(!faint)lift+=.44*mly*middle/(1.+.043*mly);
   float spacing=faint?1.:.4+.6*smoothstep(5.,12.,length(centre-virgo)*.000001);
-  lift=accent>.5?focus.x*mix(.54,1.,visibility):1.+(lift-1.)*front*spacing;
-  float radius=physical*(local?1.:lift);
-  if(local)radius=min(radius,18.+max(0.,radius-18.)*smoothstep(60.,200.,radius));
-  float area=radius*radius;
-  radius=sqrt(area+.64);
-  opacity*=area/(area+.64);
+  float front=1.-smoothstep(.65,1.,depth/max(1.,homeDepth));
+  lift=accent>.5?focus.x:1.+(lift-1.)*spacing*max(front,along);
+  float realRadius=physical*(local?1.:lift);
+  if(local)realRadius=min(realRadius,18.+max(0.,realRadius-18.)*smoothstep(60.,200.,realRadius));
+  float unit=clamp(min(screen.x,screen.y)/860.,.6,1.2);
+  float psf=unit*(accent>.5?1.15+.65*power:faint?.75+.35*power:.85+.75*power);
+  float area=realRadius*realRadius;
+  float radius=sqrt(area+psf*psf);
+  // Keep passed foreground galaxies visible as crisp point sources instead
+  // of vanishing, while unreached distant background galaxies stay subtle.
+  float retained=max(along,accent>.5?1.:0.);
+  float subpixel=mix(area/(area+.64),realRadius/sqrt(area+.45*psf*psf),retained);
+  float flux=mix(subpixel,1.,smoothstep(1.2,4.5,realRadius));
+  flux=max(flux,retained*(.18+.46*power*power)*light*(faint?.45:1.));
+  opacity*=flux;
   float fade=local?1.-smoothstep(3.2,8.5,mly):
-    1.-smoothstep(mix(16.,48.,power),mix(80.,172.,power),mly);
+    1.-smoothstep(mix(65.,150.,power),mix(150.,300.,power),mly);
   opacity*=fade*smoothstep(.45,2.4,distanceLy/profile.x);
   // In a fast flyby the enlarged outskirts enter before the nucleus.
   // Fade at the outer culling boundary to avoid a sudden sheet of light.
   vec2 offscreen=abs(clip.xy/clip.w);
   opacity*=1.-smoothstep(1.38,2.8,max(offscreen.x,offscreen.y));
-  opacity*=visibility*(local?.29+.65*power:faint?.17+.51*power:.18+.76*power);
+  opacity*=visibility*(local?.29+.65*power:faint?.18+.50*power:.22+.74*power);
   // Keep dwarf satellites subordinate to the resolved local spirals.
   if(local)opacity*=mix(1.,named?.65:.32,smoothstep(.06,.32,mly));
   if(!local&&!faint)opacity*=mix(named?1.:.94,1.,nearEye);
-  if(faint)opacity*=.82;
+  if(faint)opacity*=.78;
   if(opacity<.003){
     gl_Position=vec4(2.,2.,2.,1.);return;
   }
@@ -137,9 +144,10 @@ vec3 observedDisc(vec2 p,float tile,float r,float px,vec4 f){
   structure+=.54*(light-y)+young*.28;
   structure*=max(.36,1.+detail*(f.g*.31-f.r*.14-dust*.26));
   structure+=vec3(.7,.9,1.25)*detail*(hot+y)*(.75*f.a+.23*smoothstep(.14,.46,f.g));
-  // The source frames end inside the faint outer halo.
-  float edge=1.-smoothstep(.91,1.08,r);
-  return max(vec3(0.),structure)*edge*(.29+1.38*y)+vec3(.46,.6,.96)*.085*exp(-2.4*r);
+  // The source frames end inside the faint outer halo; taper softly into
+  // deep space so resolved discs never read as sharp-edged oval cutouts.
+  float edge=1.-smoothstep(.68,1.08,r);
+  return max(vec3(0.),structure)*edge*(.26+1.35*y)+vec3(.52,.64,.96)*.065*exp(-2.8*r)*(1.-smoothstep(.75,1.25,r));
 }
 void main(){
   // The near half projects larger than the far half on a close pass.
@@ -154,8 +162,8 @@ void main(){
   float detail=smoothstep(3.,15.,radius);
   float resolved=smoothstep(16.,96.,radius);
   float phase=seed*6.283185;
-  vec3 old=mix(vec3(1.,.86,.68),vec3(1.2,.42,.135),fract(seed*37.));
-  vec3 blue=mix(vec3(.23,.54,1.28),vec3(.68,.87,1.08),fract(seed*89.));
+  vec3 old=mix(vec3(1.04,.90,.74),vec3(1.14,.68,.38),fract(seed*37.));
+  vec3 blue=mix(vec3(.42,.66,1.22),vec3(.76,.89,1.08),fract(seed*89.));
   vec2 local=mat2(rotation.x,rotation.y,-rotation.y,rotation.x)*discPoint;
   vec3 noise=textureLod(clouds,local*.65+vec2(seed,seed*4.13),log2(132./px)).rgb-.5;
   // Match the unresolved core to one display pixel. It narrows first,
@@ -174,10 +182,11 @@ void main(){
     float box=sq(q.x*q.y)/(.001+sq(dot(q,q)));
     float ell=r*(1.+(.51*fract(seed*42.)-.32)*box);
     float cusp=(3.28+1.46*concentration)*exp(-(6.75+2.24*concentration)*sqrt(ell+.0001));
-    float envelope=.33*exp(-(3.38+2.28*concentration)*ell)+.025*exp(-2.54*r);
+    float haloFade=pow(1.-smoothstep(.28,1.38,r),1.75);
+    float envelope=(.33*exp(-(3.38+2.28*concentration)*ell)+.018*exp(-3.4*r))*haloFade;
     vec3 outer=mix(old,vec3(.84,.86,1.),.16+smoothstep(.05,1.,r)*.39);
-    flux=outer*(envelope+cusp)*(1.+.32*f.g+.83*f.a);
-    flux+=vec3(.93,.89,1.)*f.a*exp(-2.93*r)*.23;
+    flux=outer*(envelope+cusp*haloFade)*(1.+.32*f.g+.83*f.a);
+    flux+=vec3(.93,.89,1.)*f.a*exp(-3.2*r)*haloFade*.23;
     flux+=vec3(1.,.87,.63)*core*(.75+.65*power);
     if(kind>.5){
       float disc=exp(-2.32*r)*(1.-smoothstep(.72,1.23,r));
@@ -209,15 +218,20 @@ void main(){
     flux+=(1.-dwarf)*(.39*mix(old,tint,.53)*bar+vec3(1.,.13,.27)*body*clump*.74*detail);
   }else{
     bool late=kind>2.5;
-    float disc=exp(-2.34*r)*(1.-smoothstep(.69,1.27,r));
+    float disc=exp(-2.45*r)*(1.-smoothstep(.60,1.24,r));
     float edge=appearance.z*detail;
-    if(appearance.w>.5&&hasOptical>.5){
-      flux=observedDisc(local,appearance.w,r,footprint,f);
-      flux+=old*.37*exp(-11.*r);
+    if(hasOptical>.5){
+      float useTile=appearance.w>.5?appearance.w:1.+floor(fract(seed*29.7)*3.);
+      float ang=appearance.w>.5?0.:phase;
+      float ca=cos(ang),sa=sin(ang);
+      vec2 sampleP=appearance.w>.5?local:mat2(ca,sa,-sa,ca)*(vec2(spin*local.x,local.y)*(.92+.18*fract(seed*13.7)))+.03*noise.gb;
+      flux=observedDisc(sampleP,useTile,r,footprint,f);
+      // Vary stellar colour balance subtly across different survey spirals.
+      vec3 shift=appearance.w>.5?vec3(1.):mix(vec3(.88,.94,1.12),vec3(1.12,.96,.82),fract(seed*23.4));
+      flux*=shift;
+      flux+=old*(late?.28:.42)*exp(-9.5*r);
     }else{
-      // Disc morphology is fixed in each galaxy's own frame. Large
-      // coherent arms, branching arcs and flocculent discs share the
-      // existing stellar colours, with independent bars and dust fronts.
+      // Fallback procedural arms when the optical atlas has not yet loaded.
       float family=fract(seed*17.);
       float patchy=smoothstep(.26,.88,family);
       float count=2.+step(.38,family)+step(.73,family);
@@ -258,15 +272,15 @@ void main(){
     // inclination. Otherwise crossing the plane mirrors it in one frame.
     vec3 profileEdge=(.63*blue+.49*old)*disc+old*exp(-8.*r);
     flux=mix(profileEdge,flux,rotation.z);
-    flux+=vec3(1.,.82,.53)*(core*(late?.83:1.21)+.62*exp(-26.*r));
-    flux*=1.+.52*(1.-minor);
-    // Near edge-on, a narrow absorbing lane crosses the round bulge.
-    float height=q.y+(.15*noise.b+.092*f.r)*rotation.z;
-    float band=exp(-sq(height/(.10+.12*fract(39.*seed))))*exp(-1.05*abs(q.x));
-    float lens=exp(-9.8*spheroid)*(1.-smoothstep(.45,.62,spheroid));
-    flux=flux*rim+old*edge*lens*2.28;
+    flux+=vec3(1.,.86,.64)*(core*(late?.72:1.05)+.48*exp(-22.*r));
+    flux*=1.+.42*(1.-minor);
+    // Near edge-on, a warm dusty lane crosses the round bulge softly.
+    float height=q.y+(.14*noise.b+.08*f.r)*rotation.z;
+    float band=exp(-sq(height/(.10+.11*fract(39.*seed))))*exp(-1.15*abs(q.x));
+    float lens=exp(-9.2*spheroid)*(1.-smoothstep(.48,.76,spheroid));
+    flux=flux*rim+old*edge*lens*1.75;
     rim=1.;
-    flux*=exp(-edge*band*(2.8+f.b*rotation.z)*vec3(.82,1.05,1.26));
+    flux*=exp(-edge*band*(2.1+f.b*rotation.z)*vec3(.68,1.02,1.38));
   }
   vec3 c=1.-exp(-max(vec3(0.),flux)*rim*(1.12+.81*power));
   // At deep-field scale keep a hard light peak, a short, elliptical

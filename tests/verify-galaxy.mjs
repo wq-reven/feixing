@@ -124,7 +124,7 @@ observer.wheel(1.09);observer.advance(.04);
 assert.ok(observer.current.level>turning,'wheel must interrupt a longer zoom at the current position');
 observer.seek(2);observer.advance(.04);observer.toggle();
 assert.ok(!observer.moving,'pause should work between any two stops');
-assert.equal(tourDuration,217);
+assert.equal(tourDuration,208);
 for(const speed of [1,.5,2]){
   observer.seek(0,true);observer.toggle();
   assert.equal(observer.pace,speed);
@@ -247,7 +247,7 @@ try{
   await p.waitForSelector('#tripWidth');
   const [heading,scale]=await p.locator('#tripTitle strong,#tripWidth').evaluateAll(
     nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
-  assert.ok(heading.right<scale.left&&scale.right<=width&&scale.top<heading.bottom&&scale.bottom>heading.top);
+  assert.ok(scale.top>=heading.bottom&&scale.left>=0&&scale.right<=width);
   await wait(400);
   await p.mouse.move(24,180);
   await click('#tripPlay');await wait(240);
@@ -378,7 +378,7 @@ try{
     await click('#tripPlay');
     await p.waitForFunction(end=>parseFloat(document.querySelector('#tripStops').style.getPropertyValue('--step'))*end/100>=9.17,lastStop);
     assert.ok(await p.isHidden('#tripPlay')&&await p.isVisible('#tripTitle strong'));
-    assert.match(await p.innerText('#tripWidth'),/^[\d,.]+ [万亿]光年$/);
+    assert.match(await p.innerText('#tripWidth'),/^视野宽\s*[\d,.]+ [万亿]光年$/);
     await p.mouse.move(28,220);
     await p.waitForSelector('#tripPlay');
     await click('#tripPlay');await wait(350);
@@ -470,7 +470,7 @@ try{
   await p.waitForSelector('#loading.done',{state:'attached'});
   await p.waitForSelector('#tripWidth');
   const openingWidth=await p.innerText('#tripWidth');
-  assert.match(openingWidth,/^[\d,.]+ 光年$/);
+  assert.match(openingWidth,/^视野宽\s*[\d,.]+ 光年$/);
   const unitOffset=()=>p.locator('#tripWidth').evaluate(label=>
     label.querySelector('span').getBoundingClientRect().left-label.getBoundingClientRect().left);
   const initialOffset=await unitOffset();

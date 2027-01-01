@@ -53,22 +53,24 @@ function needleFlyby(t,eye,turn){
   if(skim>0)eye.sub(needleCentre).applyQuaternion(turn.identity().slerp(needlePass,skim)).add(needleCentre);
   return eye;
 }
-// A single line between the two map views. Ramp up the logarithmic
-// zoom over six seconds, then ease into the Virgo overview.
+// A single line between the two map views. Keep a smooth, nonzero
+// logarithmic retreat right out of the Local Group so the Milky Way
+// never stalls before the foreground galaxies enter.
 function retreat(seconds,start,end,eye,finish,shot,plane){
   eye.copy(m31).multiplyScalar(groupPivot(shot,start)).addScaledVector(shot.back,start);
   finish.copy(virgoCentre).addScaledVector(shot.exit,end);
-  // Freeze the boundary at departure. Stars already behind the eye
-  // belong to the faint background for the entire trip.
+  // Freeze the boundary at departure.
   plane.normal.subVectors(finish,eye).normalize();
   plane.constant=-plane.normal.dot(eye);
   const depth=start+finish.dot(shot.back)-eye.dot(shot.back);
-  const t=clamp(seconds-journey[8][0],0,29);
-  const progress=(rampArea(t,6)-.78*rampArea(t-12,14))/(rampArea(29,6)-.78*rampArea(17,14));
+  const leg=journey[10][0]-journey[8][0];
+  const t=clamp(seconds-journey[8][0],0,leg);
+  const progress=(rampArea(t,2.8)-.68*rampArea(t-13,14))/(rampArea(leg,2.8)-.68*rampArea(leg-13,14));
   const ratio=(depth-start)/start;
   const u=Math.expm1(Math.log1p(ratio)*progress)/ratio;
   eye.lerp(finish,u);
-  // Change heading just once in proportion to the apparent zoom.
+  // Change heading just once in proportion to the apparent zoom so the
+  // Local Group glides along one straight screen path without doubling back.
   const angle=u*depth/lerp(start,depth,u);
   return angle+.16*angle*(1-angle);
 }
@@ -123,8 +125,8 @@ const upper=lastStop+.35;
 // One stop covers less log distance here than on the approach to Orion.
 const journey=[
   [0,0,.048],[18,1,.07],[22,2,.095],[35,3,.075],[43,4,.052],
-  [66,5,.048],[77,6,.117],[85,7,.106],[92,8,.052],[112,8.75,.030],[121,9,.044],
-  [143,10,.055],[161,11,.042],[191,12,0]
+  [66,5,.048],[77,6,.117],[85,7,.106],[92,8,.052],[111,8.75,.034],[120,9,.044],
+  [142,10,.055],[160,11,.042],[190,12,0]
 ];
 // Camera-space baseline at the local stop, before the pivot leaves the disc.
 const localPan=smoothstep(7,6.85,7.63);
@@ -158,14 +160,10 @@ function rampArea(time,length){
 // part of the crossing. Integrating the speed leaves the first nine
 // seconds, the last seven seconds and the separate Needle pass intact.
 const previewDuration=journey.at(-1)[0]+18;
-const crossingExtra=8;
-export const tourDuration=previewDuration+crossingExtra;
+export const tourDuration=previewDuration;
 const virgoArrival=8.81;
-function pathTime(seconds,preview){
-  const time=seconds-.6*(rampArea(seconds-31,4)-rampArea(seconds-60,6));
-  if(preview)return time;
-  const t=time-journey[8][0]-9;
-  return time-crossingExtra*(rampArea(t,4)-rampArea(t-17,4))/17;
+function pathTime(seconds){
+  return seconds-.6*(rampArea(seconds-31,4)-rampArea(seconds-60,6));
 }
 function levelAt(seconds,preview){
   const time=pathTime(seconds,preview);
@@ -179,7 +177,7 @@ function levelAt(seconds,preview){
 }
 function timeAt(level,preview){
   let low=0,high=preview?previewDuration:tourDuration;
-  for(let k=0;k<28;k++){
+  for(let k=0;k<34;k++){
     const mid=(low+high)/2;
     if(levelAt(mid,preview)<=level)low=mid;else high=mid;
   }
@@ -662,7 +660,7 @@ export function cosmicZoom(){
       direction.set(0,0,1).applyQuaternion(q).applyQuaternion(extra.copy(galacticFrame).invert());
       arm.copy(tracking).addScaledVector(direction,-dist/(LY*AU));
       if(needle)arm.lerp(virgoCentre,smoothstep(n,8.80,9));
-    }else if(group>0&&group<1){
+    }else if(group>0&&n<8){
       // Ease the apparent separation of the Milky Way and Andromeda.
       // Solve the perspective projection for the distance to the near
       // member and the pivot fraction along the line between them.

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "stop": "node scripts/dev.mjs --stop",
+    "record": "node scripts/record-tour.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "build:all": "npm run build",

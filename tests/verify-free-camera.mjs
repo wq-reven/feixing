@@ -47,8 +47,8 @@ for(const [w,h] of [[1536,864],[390,844]]){
     }
     if(i>95*fps)roll+=2*Math.atan2(Math.abs(delta.z),Math.abs(delta.w))*180/Math.PI;
     if(i>103*fps&&i<=110*fps)assert.ok(angle<.00001,'The local camera must hold its orientation');
-    if(i>110*fps&&i<=147*fps)crossing+=angle;
-    if(i>147*fps)finale+=angle;
+    if(i>110*fps&&i<=138*fps)crossing+=angle;
+    if(i>138*fps)finale+=angle;
   }
   assert.ok(opening>5&&opening<16&&peak<6,'Unexpected turn during the Sun tour');
   assert.ok(stellar>40&&stellar<48,'Expected one steady turn away from the Galactic plane');

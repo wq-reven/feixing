@@ -13,14 +13,13 @@ const satellites=2560;
 const orientation={NGC3031:[330,59],NGC3034:[65,80],NGC5457:[39,18],NGC5194:[173,22],
   NGC4565:[-44.8,90],NGC4501:[140,59],NGC4321:[154.4,33],NGC4254:[68,30]};
 
-// A few resolved discs along the straight sightline. Numeric keys are
-// zero-based rows in galaxy-field.bin, not NGC numbers. Each entry gives
-// display gain and the start and optional end of its taper in Mly.
-// Never move a centre or apply this treatment to the Local Group.
+// Keep the original 10 well-spaced real corridor spirals, with restrained
+// magnification so NGC 4565 and passing discs stay crisp and well-framed
+// instead of overshooting the viewport.
 const foreground={
-  3369:[49,40.5,49],5540:[53,51,63],NGC0253:[7,23],2619:[19,19],
-  NGC3031:[4.5,20],4880:[13,13],4812:[24,12],4478:[14,12],
-  4634:[12,15],4472:[2.4,7],4563:[3,6],NGC4565:[16,29,41]
+  NGC0253:[6.5,28,54],2619:[13,24,46],NGC3031:[5,26,50],
+  4880:[10,20,40],4812:[14,20,40],4478:[11,20,40],
+  4634:[9.5,22,44],4472:[2.95,15,32],4563:[3.4,13,30],NGC4565:[9.5,24,49.5]
 };
 
 // Smaller survey members crossing the edges of each composition, in
@@ -192,13 +191,11 @@ export function galaxyField(group,buffer,unitLy,screen,material){
     const update=discVolume(mesh,box,material,centre,normal,names[i]?.rotation,profile[4*i+3],
       profile[4*i+2]%8,tiles[drawIndex(i)],i===needle.index);
     slots[drawIndex(i)]=slot+1;
-    const flank=i===3369||i===5540;
-    featured.set(i,{centre,update,slot,gain,limit,end,flank});
+    featured.set(i,{centre,update,slot,gain,limit,end});
   }
   geo.setAttribute('accent',new T.InstancedBufferAttribute(slots,1));
   const eye=new T.Vector3(),clip=new T.Vector3(),viewer=new T.Vector3(),inverse=new T.Quaternion();
-  const foregroundWeight=depth=>1-smoothstep(depth/Math.max(1,uniforms.homeDepth.value),.65,1);
-  const scaleAt=(i,mly,centre,depth)=>{
+  const scaleAt=(i,mly,centre)=>{
     const entry=featured.get(i);
     if(entry)return params[3*entry.slot];
     const plane=uniforms.departurePlane.value;
@@ -207,11 +204,11 @@ export function galaxyField(group,buffer,unitLy,screen,material){
     // Reduce only the extra magnification in the crowded cluster core.
     // This is a property of each catalogue position, fixed throughout the shot.
     const spacing=.4+.6*smoothstep(centre.distanceTo(virgoCentre),5e6,12e6);
-    return 1+(lift-1)*spacing*foregroundWeight(depth);
+    return 1+(lift-1)*spacing;
   };
   function update(pose){
     const {mapLevel:level,f,camera}=pose;
-    const visibility=uniforms.fieldWeight.value=1-smoothstep(pose.fieldMpc,5,36);
+    const visibility=uniforms.fieldWeight.value=1-smoothstep(pose.fieldMpc,6,36);
     mesh.visible=level>6.96&&visibility>.001;
     if(!mesh.visible)return;
     uniforms.focal.value=f;
@@ -227,20 +224,21 @@ export function galaxyField(group,buffer,unitLy,screen,material){
     const profileView=!pose.needlePass&&pose.galaxyTarget!==needle.id;
     const screenAxis=uniforms.needleAxis.value=profileView?(camera.aspect<1?needleTall:needleWide):measured;
     viewer.subVectors(camera.position,group.position).applyQuaternion(inverse.copy(group.quaternion).invert()).divideScalar(unitLy);
-    // These two discs clear the sides of the wide field at departure.
-    // Keep the initial view and narrower fields free of enlarged discs.
-    const flankWeight=smoothstep(camera.aspect,1.32,1.72)*smoothstep(level,7.88,8.02);
-    for(const [i,{centre,update,slot,gain,limit,end,flank}] of featured){
+    for(const [i,{centre,update,slot,gain,limit,end}] of featured){
       eye.copy(centre).applyMatrix4(group.matrix).applyMatrix4(camera.matrixWorldInverse);
       const range=eye.length()/unitLy,mly=range*1e-6,r=profile[4*i];
-      const strength=flank?flankWeight:i===needle.index&&camera.aspect<1?.72:1;
-      const emphasis=pose.needlePass?0:strength*smoothstep(mly,1.5,4)*(1-smoothstep(mly,limit,end));
+      const strength=i===needle.index&&camera.aspect<1?.72:1;
+      const inspect=pose.galaxyTarget&&pose.galaxyTarget===names[i]?.id;
+      // Keep magnification smooth from closest pass outward; return to true
+      // 1x scale on direct close-up inspection so the eye stays outside the disc.
+      const emphasis=pose.needlePass||inspect?0:strength*smoothstep(mly,.8,1.6)*(1-smoothstep(mly,limit,end));
       const scale=galaxyScale(mly,profile[4*i+1],i<names.length);
-      const close=Math.max(emphasis,foregroundWeight(-eye.z/unitLy));
-      params[slot*3]=(1+(scale-1)*close)*(1+(gain-1)*emphasis);
-      const light=(1-.57*smoothstep(mly,18,65))*(flank?.055+.945*strength:1);
+      // Geometric interpolation keeps perceived angular shrinkage steady
+      // instead of collapsing abruptly at the tail of the taper window.
+      params[slot*3]=scale*Math.pow(gain,emphasis);
+      const light=1/(1+(mly/60)**1.2);
       params[slot*3+1]=light;
-      const radius=r*params[slot*3]*(.54+.46*light);
+      const radius=r*params[slot*3];
       const alpha=eye.z<0?visibility*smoothstep(level,7.04,7.96)*smoothstep(range/r,.45,2.4)*light:0;
       const blend=update(viewer,range,radius,f,alpha*(i===needle.index?.9:.96),screenAxis);
       params[3*slot+2]=blend;
@@ -251,7 +249,7 @@ export function galaxyField(group,buffer,unitLy,screen,material){
       const depth=-eye.z/unitLy,range=eye.length()/unitLy;
       item.alpha=depth>0?visibility*(item.local?smoothstep(level,6.96,7.42)*(1-smoothstep(level,8.07,8.48)):
         smoothstep(level,7.04,7.96))*smoothstep(range/item.radius,.45,2.4):0;
-      const lift=item.local?1:scaleAt(item.index,range*1e-6,item.pos,depth);
+      const lift=item.local?1:scaleAt(item.index,range*1e-6,item.pos);
       item.size=depth>0?f*item.radius*lift/depth:0;
     }
   }
@@ -272,7 +270,7 @@ export function galaxyField(group,buffer,unitLy,screen,material){
       const d=Math.hypot((clip.x+1)*.5*w-x,(1-clip.y)*.5*h-y);
       if(d>score)continue;
       if(z>70000000||local&&z>8000000)continue;
-      const lift=local?1:scaleAt(i,eye.length()/unitLy*1e-6,clip.fromArray(pos,3*i),z);
+      const lift=local?1:scaleAt(i,eye.length()/unitLy*1e-6,clip.fromArray(pos,3*i));
       if(d>Math.max(touch?9:4,profile[4*i]*f/z*lift))continue;
       score=d;hit=i;
     }
